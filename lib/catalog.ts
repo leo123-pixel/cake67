@@ -133,15 +133,17 @@ export function toMenuPieces(pieces: { id: string; weightG: number }[], pricePer
   return pieces.map((piece) => ({ ...piece, priceCents: piecePriceCents(pricePerKgCents, piece.weightG) }));
 }
 
-async function loadVitrineCategories() {
+// Stage 13: the delivery menu is the same shape, in categories of kind
+// "delivery" (unit products only).
+async function loadVitrineCategories(kind: "vitrine" | "delivery") {
   const supabase = await createPublicClient();
   const { data, error } = await supabase
     .from("categories")
     .select(
       "id, slug, name, products(id, slug, name, description, price_cents, sort, type, store_ids, product_images(path, alt, sort))",
     )
-    .eq("kind", "vitrine")
-    .in("products.type", ["vitrine", "vitrine_kg"])
+    .eq("kind", kind)
+    .in("products.type", kind === "vitrine" ? ["vitrine", "vitrine_kg"] : ["vitrine"])
     .order("sort")
     .order("sort", { referencedTable: "products" });
 
@@ -151,9 +153,9 @@ async function loadVitrineCategories() {
 
 // Active vitrine products sold in the store, grouped by category, with the
 // store's availability. Categories without products are dropped.
-export async function listVitrineMenu(storeId: string): Promise<MenuCategory[]> {
+export async function listVitrineMenu(storeId: string, kind: "vitrine" | "delivery" = "vitrine"): Promise<MenuCategory[]> {
   const [categories, available, pieces] = await Promise.all([
-    loadVitrineCategories(),
+    loadVitrineCategories(kind),
     loadAvailability(storeId),
     loadPieces(storeId),
   ]);
@@ -185,6 +187,11 @@ export async function listVitrineMenu(storeId: string): Promise<MenuCategory[]> 
         }),
     }))
     .filter((category) => category.products.length > 0);
+}
+
+// Stage 13 (AD-022): products sold only for delivery, with the store's stock.
+export function listDeliveryMenu(storeId: string): Promise<MenuCategory[]> {
+  return listVitrineMenu(storeId, "delivery");
 }
 
 // Drops weighed cakes (and the categories left empty) for places that only

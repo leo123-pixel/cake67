@@ -35,7 +35,7 @@ export function PiecePicker({ productId, name, imageUrl, pieces, storeSlug }: Pr
 
   function addPicked() {
     if (!selected) return;
-    add(
+    const added = add(
       {
         productId,
         type: "vitrine_kg",
@@ -47,7 +47,7 @@ export function PiecePicker({ productId, name, imageUrl, pieces, storeSlug }: Pr
       },
       storeSlug,
     );
-    setPicked(null);
+    if (added) setPicked(null);
   }
 
   return (

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { MAX_VITRINE_QTY, type CartLine } from "@/lib/cart/cart";
+import { cartChannel, MAX_VITRINE_QTY, type CartLine } from "@/lib/cart/cart";
 import { formatBRL } from "@/lib/money";
 import type { CheckoutStore } from "@/lib/storefront";
 import { useCart } from "./use-cart";
@@ -46,8 +46,16 @@ export function CartView({ stores }: { stores: CheckoutStore[] }) {
   const problems = quote?.lines.filter((l) => l.problem) ?? [];
   const blocked = !quote || loading || problems.length > 0 || !quote.store_available;
 
+  const delivery = cartChannel(cart) === "delivery";
+
   return (
     <div className="space-y-6">
+      {delivery && (
+        <p className="rounded-2xl bg-peach-light p-4 text-sm">
+          Pedido de <strong>delivery</strong>: entregamos no seu endereço em Campo Grande. Itens da vitrine e encomendas
+          são um pedido separado.
+        </p>
+      )}
       <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
         Loja
         <select value={store?.slug ?? ""} onChange={(e) => setStore(e.target.value)} className="field-input w-auto">

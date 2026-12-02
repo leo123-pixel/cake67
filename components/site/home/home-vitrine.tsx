@@ -10,13 +10,36 @@ import { useCart } from "../use-cart";
 
 export type VitrineStore = { slug: string; address: string };
 
+// Stage 13 (AD-022): the same section shows the delivery menu, which only
+// leaves by delivery; the vitrine is pickup only.
+export type MenuVariant = "vitrine" | "delivery";
+
+const TEXT = {
+  vitrine: {
+    id: "vitrine",
+    eyebrow: "Pronta entrega · retirada na loja",
+    title: "Na vitrine hoje",
+    pickFirst: "Cada loja tem a sua vitrine. Selecione acima a loja onde você vai retirar para ver os produtos disponíveis hoje e fazer o pedido.",
+    empty: "Nenhum produto na vitrine desta loja no momento.",
+    note: "Preços do cardápio vitrine da Cake 67. Para receber em casa, veja o Delivery.",
+  },
+  delivery: {
+    id: "delivery",
+    eyebrow: "Delivery",
+    title: "Receba em casa",
+    pickFirst: "Cada loja tem o seu cardápio de delivery. Selecione acima a loja que vai preparar o seu pedido para ver os produtos e a taxa de entrega no checkout.",
+    empty: "Nenhum produto no delivery desta loja no momento.",
+    note: "Preços do cardápio de delivery da Cake 67. Entrega em Campo Grande pela Juma Entregas, com a taxa calculada no checkout.",
+  },
+} as const;
+
 function hint(category: string) {
   if (/croissant/i.test(category)) return "Croissants montados na hora, de 12 a 15 minutos.";
   if (/fatia/i.test(category)) return "Fatias de bolo com 4 sabores por semana.";
   return "Consulte a disponibilidade em cada loja.";
 }
 
-function Item({ product, storeSlug }: { product: MenuProduct; storeSlug: string }) {
+function Item({ product, storeSlug, variant }: { product: MenuProduct; storeSlug: string; variant: MenuVariant }) {
   const { cart, add } = useCart();
   const inCart = cart.storeSlug === storeSlug ? (cart.lines.find((l) => l.key === product.id)?.qty ?? 0) : 0;
   const limit = Math.min(product.availableQty, MAX_VITRINE_QTY);
@@ -24,7 +47,18 @@ function Item({ product, storeSlug }: { product: MenuProduct; storeSlug: string 
   const full = inCart >= limit;
 
   function onAdd(event: React.MouseEvent<HTMLButtonElement>) {
-    add({ productId: product.id, type: "vitrine", name: product.name, imageUrl: product.imageUrl, qty: 1 }, storeSlug);
+    const added = add(
+      {
+        productId: product.id,
+        type: "vitrine",
+        name: product.name,
+        imageUrl: product.imageUrl,
+        qty: 1,
+        channel: variant === "delivery" ? "delivery" : undefined,
+      },
+      storeSlug,
+    );
+    if (!added) return;
     flyToCart(event.currentTarget.closest(".ck-item")?.querySelector("img") ?? null, product.imageUrl);
     showToast(`${product.name} entrou no pedido`);
   }
@@ -62,7 +96,17 @@ function Item({ product, storeSlug }: { product: MenuProduct; storeSlug: string 
 
 // Store picker + category tabs over the real menus of every store.
 // No store is preselected: the customer must pick one, unless the cart already has items from a store.
-export function HomeVitrine({ stores, menus }: { stores: VitrineStore[]; menus: Record<string, MenuCategory[]> }) {
+export function HomeVitrine({
+  stores,
+  menus,
+  variant = "vitrine",
+}: {
+  stores: VitrineStore[];
+  menus: Record<string, MenuCategory[]>;
+  variant?: MenuVariant;
+}) {
+  const text = TEXT[variant];
+  const selectId = `ck-${variant}-store`;
   const { cart } = useCart();
   const [picked, setPicked] = useState<string | null>(null);
   const remembered = rememberedStore(cart, stores.map((s) => s.slug));
@@ -72,21 +116,21 @@ export function HomeVitrine({ stores, menus }: { stores: VitrineStore[]; menus: 
   const current = categories.find((c) => c.name === tab) ?? categories[0];
 
   return (
-    <section className="ck-sec ck-vit" id="vitrine">
+    <section className={`ck-sec ck-vit${variant === "delivery" ? " ck-delivery" : ""}`} id={text.id}>
       <div className="ck-wrap">
         <div className="ck-head">
           <div>
-            <p className="ck-eyebrow">Pronta entrega</p>
-            <h2 className="ck-h">Na vitrine hoje</h2>
+            <p className="ck-eyebrow">{text.eyebrow}</p>
+            <h2 className="ck-h">{text.title}</h2>
           </div>
           {stores.length > 0 && (
             <div className={`ck-storepick${storeSlug ? "" : " ck-storepick-need"}`}>
-              <label htmlFor="ck-vstore">Escolha a loja</label>
+              <label htmlFor={selectId}>Escolha a loja</label>
               <select
-                id="ck-vstore"
+                id={selectId}
                 value={storeSlug}
                 required
-                aria-describedby={storeSlug ? undefined : "ck-vstore-hint"}
+                aria-describedby={storeSlug ? undefined : `${selectId}-hint`}
                 onChange={(e) => setPicked(e.target.value)}
               >
                 <option value="" disabled>
@@ -102,12 +146,9 @@ export function HomeVitrine({ stores, menus }: { stores: VitrineStore[]; menus: 
           )}
         </div>
         {stores.length > 0 && !storeSlug ? (
-          <div className="ck-pickfirst" id="ck-vstore-hint" role="note">
+          <div className="ck-pickfirst" id={`${selectId}-hint`} role="note">
             <strong>Primeiro, escolha a loja.</strong>
-            <p>
-              Cada loja tem a sua vitrine. Selecione acima a loja onde você vai retirar para ver os produtos
-              disponíveis hoje e fazer o pedido.
-            </p>
+            <p>{text.pickFirst}</p>
           </div>
         ) : current ? (
           <>
@@ -126,16 +167,16 @@ export function HomeVitrine({ stores, menus }: { stores: VitrineStore[]; menus: 
             </div>
             <div className="ck-items" role="tabpanel">
               {current.products.map((product) => (
-                <Item key={product.id} product={product} storeSlug={storeSlug} />
+                <Item key={product.id} product={product} storeSlug={storeSlug} variant={variant} />
               ))}
             </div>
             <div className="ck-vnote">
-              <p className="ck-note">{hint(current.name)}</p>
-              <p className="ck-note">Preços do cardápio vitrine da Cake 67</p>
+              {variant === "vitrine" && <p className="ck-note">{hint(current.name)}</p>}
+              <p className="ck-note">{text.note}</p>
             </div>
           </>
         ) : (
-          <p className="ck-empty-v">Nenhum produto na vitrine desta loja no momento.</p>
+          <p className="ck-empty-v">{text.empty}</p>
         )}
       </div>
     </section>

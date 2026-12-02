@@ -729,7 +729,7 @@ export type Database = {
       };
     };
     Enums: {
-      category_kind: "vitrine" | "encomenda";
+      category_kind: "vitrine" | "encomenda" | "delivery";
       product_type: "vitrine" | "vitrine_kg" | "bolo_kg" | "cento" | "kit";
       stock_reason: "ajuste" | "reserva" | "devolucao" | "venda" | "descarte" | "correcao_peso";
       piece_status: "disponivel" | "reservado" | "vendido" | "descartado";

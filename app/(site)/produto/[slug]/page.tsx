@@ -63,6 +63,9 @@ export default async function ProductPage({ params }: Props) {
 
         <div className="space-y-5">
           <h1 className="text-4xl text-olive">{product.name}</h1>
+          {product.delivery && (
+            <p className="text-sm tracking-[0.12em] text-cocoa-soft uppercase">Delivery · entrega em Campo Grande</p>
+          )}
           {product.description && <p className="text-cocoa-soft">{product.description}</p>}
           <p className="text-2xl tabular-nums text-olive">
             {formatBRL(product.priceCents)}
@@ -81,6 +84,7 @@ export default async function ProductPage({ params }: Props) {
                       imageUrl={cover?.url ?? "/placeholder-product.svg"}
                       availableQty={store.availableQty}
                       storeSlug={store.slug}
+                      delivery={product.delivery}
                     />
                   ) : (
                     <span className="text-xs tracking-[0.12em] text-peach uppercase">Esgotado</span>

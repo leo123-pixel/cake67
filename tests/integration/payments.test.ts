@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/database.types";
+import { createDeliveryProduct } from "./delivery-product";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -28,16 +29,17 @@ const ids = { store: "", product: "" };
 let originalStock = 0;
 let originalHandle: string | null = null;
 const codes: string[] = [];
+let deliveryProduct: Awaited<ReturnType<typeof createDeliveryProduct>> | null = null;
 
 function phone(n: number) {
   return `6792${run.replace(/\D/g, "").padEnd(4, "7").slice(0, 3)}${String(n).padStart(4, "0")}`;
 }
 
-async function newOrder(n: number, customer: Record<string, unknown> = {}) {
+async function newOrder(n: number, customer: Record<string, unknown> = {}, productId = ids.product) {
   const { data, error } = await anon!.rpc("create_order", {
     p_store_id: ids.store,
     p_customer: { name: `QA pagamento ${n}`, whatsapp: phone(n), fulfillment: "retirada", ...customer },
-    p_items: [{ product_id: ids.product, qty: 1 }],
+    p_items: [{ product_id: productId, qty: 1 }],
   });
   expect(error).toBeNull();
   const code = (data as { code: string }).code;
@@ -87,6 +89,7 @@ beforeAll(async () => {
   admin = createClient<Database>(url!, anonKey!, options);
   await admin.auth.signInWithPassword({ email, password });
   await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: ids.store, p_quantity: 20 });
+  deliveryProduct = await createDeliveryProduct(service!, admin, ids.store, run);
 });
 
 afterAll(async () => {
@@ -94,6 +97,7 @@ afterAll(async () => {
   if (codes.length) await service!.from("orders").delete().in("code", codes);
   await service!.from("stores").update({ payment_handle: originalHandle }).eq("id", ids.store);
   await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: ids.store, p_quantity: originalStock });
+  await deliveryProduct?.remove();
   await service!.auth.admin.deleteUser(adminId);
 });
 
@@ -157,7 +161,11 @@ describe.skipIf(!configured)("online payment (stage 12)", () => {
   });
 
   it("keeps made-to-order and fee a combinar on WhatsApp", async () => {
-    const delivery = await newOrder(5, { fulfillment: "entrega", delivery_street: `Rua QA ${run}`, delivery_number: "1", delivery_district: "Centro" });
+    const delivery = await newOrder(
+      5,
+      { fulfillment: "entrega", delivery_street: `Rua QA ${run}`, delivery_number: "1", delivery_district: "Centro" },
+      deliveryProduct!.productId,
+    );
     const refused = await service!.rpc("begin_online_payment", { p_code: delivery.code, p_token: delivery.public_token });
     expect(refused.error?.code).toBe("CK045");
   });

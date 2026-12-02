@@ -10,6 +10,7 @@ const SECTIONS = [
   { href: "/#bolos", label: "Bolos" },
   { href: "/#encomendas", label: "Encomendas" },
   { href: "/#vitrine", label: "Vitrine" },
+  { href: "/#delivery", label: "Delivery" },
   { href: "/#lojas", label: "Lojas" },
   { href: "/#cakelovers", label: "Cakelovers" },
 ];

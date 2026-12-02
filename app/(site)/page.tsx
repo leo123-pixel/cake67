@@ -7,7 +7,7 @@ import { HomeVitrine } from "@/components/site/home/home-vitrine";
 import { Cakelovers, StoresSection } from "@/components/site/home/stores-section";
 import { JsonLd } from "@/components/site/json-ld";
 import type { AssistantData } from "@/lib/assistant";
-import { listHomeHighlights, listStores, listVitrineMenu, withoutWeighed } from "@/lib/catalog";
+import { listDeliveryMenu, listHomeHighlights, listStores, listVitrineMenu, withoutWeighed } from "@/lib/catalog";
 import { todayInCampoGrande } from "@/lib/datetime";
 import { siteUrl } from "@/lib/env";
 import { describeHours } from "@/lib/store-hours";
@@ -28,6 +28,10 @@ export default async function HomePage() {
     await Promise.all(
       stores.map(async (store) => [store.slug, withoutWeighed(await listVitrineMenu(store.id))] as const),
     ),
+  );
+  // Stage 13 (AD-022): the delivery menu, sold only for delivery.
+  const deliveryMenus = Object.fromEntries(
+    await Promise.all(stores.map(async (store) => [store.slug, await listDeliveryMenu(store.id)] as const)),
   );
 
   const cakes = showcase.filter((cake) => cake.weightsKg.length > 0 && cake.formats.length > 0);
@@ -83,6 +87,11 @@ export default async function HomePage() {
         />
       )}
       <HomeVitrine stores={stores.map(({ slug, address }) => ({ slug, address }))} menus={menus} />
+      <HomeVitrine
+        variant="delivery"
+        stores={stores.map(({ slug, address }) => ({ slug, address }))}
+        menus={deliveryMenus}
+      />
       <StoresSection stores={stores} />
       <Cakelovers whatsapp={supportWhatsapp} />
       <Assistant data={assistantData} whatsapp={supportWhatsapp} />

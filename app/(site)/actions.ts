@@ -28,6 +28,9 @@ export type Quote = {
   has_made_to_order: boolean;
   earliest_schedule: string | null;
   reservation_minutes: number;
+  // Stage 13 (AD-022): how the order may leave. Missing on a database without
+  // the stage 13 migration.
+  channel?: "delivery" | "retirada" | "livre" | "misto";
 };
 
 export type QuoteResult = { ok: true; quote: Quote } | { ok: false; message: string };
@@ -167,6 +170,21 @@ export async function placeOrder(
       };
     case "CK014":
       return { ok: false, message: "Esta loja não está recebendo pedidos agora. Escolha outra." };
+    case "CK017":
+      // Stage 13: delivery items only by delivery and alone; vitrine only by pickup.
+      return error.details === "misto"
+        ? { ok: false, message: "O delivery é um pedido separado. Deixe no carrinho só os itens do delivery ou só os da loja." }
+        : {
+            ok: false,
+            message: "Confira os campos destacados.",
+            fieldErrors: {
+              fulfillment: [
+                error.details === "entrega"
+                  ? "Itens do delivery são só para entrega"
+                  : "Itens da vitrine são só para retirada na loja",
+              ],
+            },
+          };
     case "CK016":
       // The quote expired between the check above and the insert (rare).
       return feeChanged(await quoteDelivery(storeId, order));

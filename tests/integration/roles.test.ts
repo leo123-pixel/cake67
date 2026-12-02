@@ -106,7 +106,8 @@ describe.skipIf(!configured)("attendant cannot change the catalog", () => {
     const { data } = await service!.from("categories").select("id").order("sort");
     expect(data!.map((row) => row.id)).toEqual(categoryIds);
 
-    const { data: cake } = await service!.from("products").select("id").eq("slug", "bolo-ninho-morango").single();
+    // Any made-to-order cake: the catalog in the project changes through the panel.
+    const { data: cake } = await service!.from("products").select("id").eq("type", "bolo_kg").order("sort").limit(1).single();
     const { data: addon } = await service!.from("addons").select("id").eq("name", "Velas").single();
     const count = async () =>
       (await service!.from("product_addons").select("addon_id", { count: "exact", head: true }).eq("product_id", cake!.id)).count;

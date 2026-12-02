@@ -13,7 +13,7 @@ import { centsToInput } from "@/lib/money";
 type ProductType = Enums<"product_type">;
 
 const TYPE_LABELS: Record<ProductType, string> = {
-  vitrine: "Vitrine (pronta entrega)",
+  vitrine: "Unitário (vitrine ou delivery)",
   vitrine_kg: "Bolo inteiro (vitrine, por peso)",
   bolo_kg: "Bolo por kg (encomenda)",
   cento: "Cento (encomenda)",

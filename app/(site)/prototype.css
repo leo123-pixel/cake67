@@ -42,6 +42,7 @@ html {
 .ck-cart .ck-n { background: var(--color-cocoa); color: var(--color-peach); border-radius: 99px; min-width: 24px; height: 24px; display: grid; place-items: center; font-size: .75rem; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .ck-cart.ck-bump { animation: ck-bump .45s; }
 @keyframes ck-bump { 40% { transform: scale(1.1); } }
+@media (max-width: 1080px) { .ck-links { gap: 18px; margin-left: 8px; } .ck-links a { letter-spacing: .14em; } }
 @media (max-width: 860px) { .ck-links { display: none; } }
 
 /* BUTTONS */
@@ -235,6 +236,12 @@ html {
 .ck-vnote { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; color: rgba(251,246,239,.85); }
 .ck-empty-v { margin-top: 28px; color: rgba(251,246,239,.85); }
 @media (max-width: 760px) { .ck-items { grid-template-columns: 1fr; } }
+
+/* DELIVERY (stage 13): same layout as the vitrine, one shade darker so the two menus read apart */
+.ck-delivery { background: var(--color-olive-dark); border-top: 1px solid rgba(241,200,168,.18); }
+.ck-delivery .ck-item { background: var(--color-olive-dark); }
+.ck-delivery .ck-item:hover { background: var(--color-olive); }
+.ck-delivery .ck-storepick select { background: var(--color-olive); }
 
 /* STORES */
 .ck-stores .ck-wrap { display: grid; grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: center; }

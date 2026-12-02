@@ -62,7 +62,7 @@ export function BulkItemCard({ product }: { product: MadeToOrderProduct }) {
       <button
         type="button"
         onClick={() => {
-          add({
+          const added = add({
             productId: product.id,
             type: product.type,
             name: product.name,
@@ -72,7 +72,7 @@ export function BulkItemCard({ product }: { product: MadeToOrderProduct }) {
             minQty: min,
             stepQty: step,
           });
-          setAdded(true);
+          setAdded(added);
         }}
         className="btn btn-primary"
       >

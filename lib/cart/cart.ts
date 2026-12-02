@@ -25,6 +25,9 @@ export type CartLine = {
   // Quantity stepper for cento (units) in the cart; defaults to 1/1.
   minQty?: number;
   stepQty?: number;
+  // Stage 13 (AD-022): item of the delivery menu. A delivery order holds only
+  // delivery items; the database checks it again.
+  channel?: "delivery";
 };
 
 // What the home cake builder picked; checkout starts from it and validates again.
@@ -49,6 +52,26 @@ export function lineKey(productId: string, options?: CartOptions): string {
 function clampQty(type: ProductKind, qty: number) {
   if (type === "vitrine_kg") return 1;
   return type === "vitrine" ? Math.min(qty, MAX_VITRINE_QTY) : qty;
+}
+
+// Stage 13: "delivery" when the cart holds delivery items, else "loja".
+export type CartChannel = "delivery" | "loja";
+
+export function cartChannel(cart: Cart): CartChannel | null {
+  if (cart.lines.length === 0) return null;
+  return cart.lines.some((l) => l.channel === "delivery") ? "delivery" : "loja";
+}
+
+// Adding this line would mix delivery with vitrine or made-to-order items.
+export function mixesChannels(cart: Cart, line: Pick<CartLine, "channel">): boolean {
+  const current = cartChannel(cart);
+  return current !== null && current !== (line.channel === "delivery" ? "delivery" : "loja");
+}
+
+// What a delivery-only cart allows at checkout; null = both.
+export function allowedFulfillment(cart: Cart): "retirada" | "entrega" | null {
+  if (cartChannel(cart) === "delivery") return "entrega";
+  return cart.lines.some((l) => l.type === "vitrine" || l.type === "vitrine_kg") ? "retirada" : null;
 }
 
 export function addLine(cart: Cart, line: Omit<CartLine, "key">): Cart {
@@ -110,10 +133,12 @@ export function parseStoredCart(raw: string | null): Cart {
   try {
     const value = JSON.parse(raw) as Partial<Cart>;
     if (!Array.isArray(value.lines)) return EMPTY_CART;
-    const lines = value.lines.filter(
-      (l): l is CartLine =>
-        typeof l?.key === "string" && typeof l.productId === "string" && Number.isInteger(l.qty) && l.qty > 0,
-    );
+    const lines = value.lines
+      .filter(
+        (l): l is CartLine =>
+          typeof l?.key === "string" && typeof l.productId === "string" && Number.isInteger(l.qty) && l.qty > 0,
+      )
+      .map(({ channel, ...line }) => (channel === "delivery" ? { ...line, channel } : line));
     const preferred = parsePreference(value.preferred);
     return {
       storeSlug: typeof value.storeSlug === "string" ? value.storeSlug : null,

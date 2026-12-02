@@ -13,7 +13,7 @@ Documento de referência para construir o sistema no repositório `leo123-pixel/
 | Baixa de estoque | Reserva ao criar o pedido. Cancelado ou expirado devolve ao estoque |
 | Encomendas | Sem limite de capacidade por dia no MVP. Só antecedência mínima por produto |
 | Pedido | Gravado no sistema com número e status. Em seguida o cliente abre o WhatsApp da loja com o resumo pronto (link wa.me). Pagamento combinado no WhatsApp. A partir da etapa 12 (AD-021), pedido só de vitrine (retirada, ou entrega com taxa calculada) é pago no site pela InfinitePay, na conta da loja; encomenda continua no WhatsApp |
-| Entrega | Retirada na loja ou "quero entrega". Endereço em campos; a taxa é calculada no site pela **Juma Entregas** e entra no total. Se a Juma não calcular, a taxa é combinada no WhatsApp (etapa 11, AD-020; antes: taxa e endereço combinados no WhatsApp) |
+| Entrega | Retirada na loja ou "quero entrega". Endereço em campos; a taxa é calculada no site pela **Juma Entregas** e entra no total. Se a Juma não calcular, a taxa é combinada no WhatsApp (etapa 11, AD-020; antes: taxa e endereço combinados no WhatsApp). A partir da etapa 13 (AD-022): a **vitrine é só retirada**; entrega é pelo **Delivery**, cardápio próprio em categorias de tipo `delivery`, num pedido separado; encomenda continua com retirada ou entrega |
 | Cliente | Sem conta. Nome, WhatsApp e observações ficam no pedido |
 | Painel | Perfis admin (dona) e atendente (vinculado a uma loja) |
 | Painel no MVP | Produtos com fotos, estoque, pedidos, categorias, destaques da home, lojas e horários, relatório simples, usuários |
@@ -50,7 +50,7 @@ Valores em centavos (`integer`). Datas em `timestamptz`, fuso de exibição `Ame
 
 **stores**: `id`, `slug`, `name`, `address`, `phone`, `whatsapp_ready`, `whatsapp_made_to_order`, `whatsapp_support` (um WhatsApp por setor: pronta entrega, encomenda e SAC; só dígitos, com 55; etapa 08), `hours` (jsonb: dia → abre/fecha), `active`, `sort`.
 
-**categories**: `id`, `name`, `slug`, `kind` (`vitrine` | `encomenda`), `sort`, `active`.
+**categories**: `id`, `name`, `slug`, `kind` (`vitrine` | `encomenda` | `delivery`; `delivery` desde a etapa 13, só produtos `vitrine`, vendidos só para entrega), `sort`, `active`.
 
 **products**:
 - `id`, `category_id`, `name`, `slug`, `description`, `active`, `featured`, `sort`

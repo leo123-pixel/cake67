@@ -120,7 +120,7 @@ export function HomeBuilder({ cakes, stores, today, hasBulk }: Props) {
 
   function addToCart() {
     const label = [kgLabel(weight), format, ...addons.map((a) => a.name)].join(" · ");
-    add(
+    const added = add(
       {
         productId: cake.id,
         type: "bolo_kg",
@@ -132,6 +132,7 @@ export function HomeBuilder({ cakes, stores, today, hasBulk }: Props) {
       },
       store?.slug,
     );
+    if (!added) return;
     setPreferred({ fulfillment: place === DELIVERY ? "entrega" : "retirada", day: pickupDate });
     flyToCart(addButton.current, cake.imageUrl);
     showToast(`${cake.name} entrou no pedido`);

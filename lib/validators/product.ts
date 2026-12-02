@@ -102,3 +102,14 @@ export function toProductRow(input: ProductInput): ProductRow {
       return row;
   }
 }
+
+// Category kinds each product type may live in. Stage 13 (AD-022): delivery
+// categories take only unit products, with stock, like the vitrine.
+export function productCategoryProblem(
+  type: ProductInput["type"],
+  kind: "vitrine" | "encomenda" | "delivery" | null,
+): string | null {
+  if (type === "vitrine_kg" && kind !== "vitrine") return "Bolo inteiro da vitrine precisa de uma categoria de vitrine";
+  if (kind === "delivery" && type !== "vitrine") return "Categoria de delivery aceita só produto do tipo Unitário (vitrine ou delivery)";
+  return null;
+}

@@ -3,7 +3,7 @@ import { checkbox, moneyText, requiredText } from "./common";
 
 export const categorySchema = z.object({
   name: requiredText("Informe o nome"),
-  kind: z.enum(["vitrine", "encomenda"], { error: "Escolha o tipo" }),
+  kind: z.enum(["vitrine", "encomenda", "delivery"], { error: "Escolha o tipo" }),
   active: checkbox,
 });
 

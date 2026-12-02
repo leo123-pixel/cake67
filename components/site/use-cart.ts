@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import {
   addLine,
   EMPTY_CART,
+  mixesChannels,
   parseStoredCart,
   removeLine,
   setQty,
@@ -13,6 +14,16 @@ import {
 } from "@/lib/cart/cart";
 
 const STORAGE_KEY = "cake67.cart.v1";
+
+// Stage 13: delivery is an order of its own. Asks before swapping the cart.
+function confirmSwap(toDelivery: boolean): boolean {
+  return window.confirm(
+    toDelivery
+      ? "O delivery é um pedido separado da vitrine e das encomendas. Trocar o pedido atual por este item? Os itens que estão no pedido saem dele."
+      : "Seu pedido atual é de delivery, que é separado da vitrine e das encomendas. Trocar o pedido atual por este item? Os itens do delivery saem do pedido.",
+  );
+}
+
 const listeners = new Set<() => void>();
 let current: Cart | null = null;
 
@@ -56,9 +67,15 @@ export function useCart() {
 
   return {
     cart,
-    add: useCallback((line: Omit<CartLine, "key">, storeSlug?: string) => {
-      const base = read();
+    // false when the customer kept the current order instead (stage 13).
+    add: useCallback((line: Omit<CartLine, "key">, storeSlug?: string): boolean => {
+      let base = read();
+      if (mixesChannels(base, line)) {
+        if (!confirmSwap(line.channel === "delivery")) return false;
+        base = { storeSlug: base.storeSlug, lines: [] };
+      }
       write(addLine(storeSlug ? { ...base, storeSlug } : base, line));
+      return true;
     }, []),
     setQty: useCallback((key: string, qty: number) => write(setQty(read(), key, qty)), []),
     remove: useCallback((key: string) => write(removeLine(read(), key)), []),

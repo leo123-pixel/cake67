@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { placeOrder } from "@/app/(site)/actions";
-import { toOrderItems } from "@/lib/cart/cart";
+import { allowedFulfillment, toOrderItems } from "@/lib/cart/cart";
 import { formatWeekdayDate } from "@/lib/datetime";
 import { formatBRL } from "@/lib/money";
 import { buildSlots } from "@/lib/schedule";
@@ -66,7 +66,11 @@ export function CheckoutForm({ stores }: { stores: CheckoutStore[] }) {
   // Until the customer changes them, start from what the home cake builder picked.
   const [chosenFulfillment, setFulfillment] = useState<"retirada" | "entrega" | null>(null);
   const [chosenDay, setDay] = useState("");
-  const fulfillment = chosenFulfillment ?? cart.preferred?.fulfillment ?? "retirada";
+  // Stage 13 (AD-022): delivery items leave only by delivery, vitrine items
+  // only by pickup; made-to-order items either way.
+  const fixedFulfillment = allowedFulfillment(cart);
+  const fulfillment = fixedFulfillment ?? chosenFulfillment ?? cart.preferred?.fulfillment ?? "retirada";
+  const deliveryOrder = fixedFulfillment === "entrega";
   const day = chosenDay || cart.preferred?.day || "";
   const [slot, setSlot] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -88,7 +92,7 @@ export function CheckoutForm({ stores }: { stores: CheckoutStore[] }) {
   }
   if (!store) return <p>Nenhuma loja disponível no momento.</p>;
 
-  const problems = quote?.lines.some((l) => l.problem) ?? false;
+  const problems = (quote?.lines.some((l) => l.problem) ?? false) || quote?.channel === "misto";
   const days = quote?.has_made_to_order && quote.earliest_schedule ? buildSlots(store.hours, quote.earliest_schedule) : [];
   const selectedDay = days.find((d) => d.date === day) ?? days[0];
   const hours = quote ? quote.reservation_minutes / 60 : 2;
@@ -190,7 +194,10 @@ export function CheckoutForm({ stores }: { stores: CheckoutStore[] }) {
         </p>
         {problems && (
           <p role="alert" className="text-sm text-raspberry">
-            Há itens com problema. <Link href="/carrinho" className="underline">Revise o carrinho</Link>.
+            {quote?.channel === "misto"
+              ? "O delivery é um pedido separado dos itens da loja. "
+              : "Há itens com problema. "}
+            <Link href="/carrinho" className="underline">Revise o carrinho</Link>.
           </p>
         )}
       </section>
@@ -224,25 +231,37 @@ export function CheckoutForm({ stores }: { stores: CheckoutStore[] }) {
       </fieldset>
 
       <fieldset className="space-y-4">
-        <legend className="mb-2 text-xl text-olive">Retirada ou entrega</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(["retirada", "entrega"] as const).map((value) => (
-            <label
-              key={value}
-              className="flex min-h-11 items-center gap-3 rounded-2xl border border-cocoa/15 bg-white px-4 has-checked:border-olive has-checked:bg-olive/5"
-            >
-              <input
-                type="radio"
-                name="fulfillment"
-                value={value}
-                checked={fulfillment === value}
-                onChange={() => setFulfillment(value)}
-                className="accent-olive"
-              />
-              {value === "retirada" ? `Retirar na loja (${store.name})` : "Quero entrega"}
-            </label>
-          ))}
-        </div>
+        <legend className="mb-2 text-xl text-olive">
+          {fixedFulfillment === "entrega" ? "Entrega" : fixedFulfillment === "retirada" ? "Retirada na loja" : "Retirada ou entrega"}
+        </legend>
+        {fixedFulfillment ? (
+          <p className="rounded-2xl border border-olive bg-olive/5 px-4 py-3">
+            <input type="hidden" name="fulfillment" value={fixedFulfillment} />
+            {fixedFulfillment === "entrega"
+              ? "Delivery: entregamos no seu endereço em Campo Grande."
+              : `Retirar na loja (${store.name}). Itens da vitrine são só para retirada; para receber em casa, use o Delivery.`}
+          </p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(["retirada", "entrega"] as const).map((value) => (
+              <label
+                key={value}
+                className="flex min-h-11 items-center gap-3 rounded-2xl border border-cocoa/15 bg-white px-4 has-checked:border-olive has-checked:bg-olive/5"
+              >
+                <input
+                  type="radio"
+                  name="fulfillment"
+                  value={value}
+                  checked={fulfillment === value}
+                  onChange={() => setFulfillment(value)}
+                  className="accent-olive"
+                />
+                {value === "retirada" ? `Retirar na loja (${store.name})` : "Quero entrega"}
+              </label>
+            ))}
+          </div>
+        )}
+        <FieldError errors={errors} name="fulfillment" />
         {isDelivery && (
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -317,12 +336,12 @@ export function CheckoutForm({ stores }: { stores: CheckoutStore[] }) {
           </div>
         ) : (
           <p className="rounded-2xl bg-peach-light p-4 text-sm">
-            {payOnline
-              ? isDelivery
-                ? "Separamos seus itens da vitrine. Pague pelo site e a loja confirma a entrega."
-                : "Separamos seus itens da vitrine. Pague pelo site e a loja confirma a retirada."
-              : isDelivery
-                ? `Separamos seus itens da vitrine por até ${reservation}. Finalize no WhatsApp para a loja confirmar a entrega.`
+            {deliveryOrder
+              ? payOnline
+                ? "Separamos seus itens do delivery. Pague pelo site e a loja confirma a entrega."
+                : `Separamos seus itens do delivery por até ${reservation}. Finalize no WhatsApp para a loja confirmar a entrega.`
+              : payOnline
+                ? "Separamos seus itens da vitrine. Pague pelo site e a loja confirma a retirada."
                 : `Separamos seus itens da vitrine. Retire em até ${reservation} depois de finalizar no WhatsApp.`}
           </p>
         )}

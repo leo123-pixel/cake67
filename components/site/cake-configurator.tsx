@@ -69,7 +69,7 @@ export function CakeConfigurator({ cakes }: { cakes: MadeToOrderProduct[] }) {
 
   function addToCart() {
     const label = [kgLabel(weight), format, ...addons.map((a) => a.name)].join(" · ");
-    add({
+    const added = add({
       productId: cake.id,
       type: "bolo_kg",
       name: cake.name,
@@ -83,7 +83,7 @@ export function CakeConfigurator({ cakes }: { cakes: MadeToOrderProduct[] }) {
         message: message.trim() || undefined,
       },
     });
-    setAdded(true);
+    setAdded(added);
   }
 
   return (

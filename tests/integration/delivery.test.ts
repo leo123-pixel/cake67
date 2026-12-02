@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/database.types";
+import { createDeliveryProduct } from "./delivery-product";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -23,7 +24,8 @@ const run = randomUUID().slice(0, 8);
 let admin: Client;
 let adminId = "";
 const ids = { store: "", otherStore: "", product: "" };
-let original = 0;
+// Stage 13: orders by delivery need a product of the delivery menu.
+let deliveryProduct: Awaited<ReturnType<typeof createDeliveryProduct>> | null = null;
 const codes: string[] = [];
 const quotes: string[] = [];
 const address = { delivery_street: `Rua QA ${run}`, delivery_number: "1500", delivery_district: "Centro" };
@@ -75,16 +77,12 @@ async function saved(result: { data: unknown; error: unknown }) {
 
 beforeAll(async () => {
   if (!configured) return;
-  const [{ data: store }, { data: other }, { data: product }] = await Promise.all([
+  const [{ data: store }, { data: other }] = await Promise.all([
     service!.from("stores").select("id").eq("slug", "estiva").single(),
     service!.from("stores").select("id").eq("slug", "afonso-pena").single(),
-    service!.from("products").select("id").eq("slug", "crunch-cake").single(),
   ]);
   ids.store = store!.id;
   ids.otherStore = other!.id;
-  ids.product = product!.id;
-  const { data: stock } = await service!.from("stock").select("quantity").eq("product_id", ids.product).eq("store_id", ids.store).single();
-  original = stock!.quantity;
 
   const email = `qa-delivery-${run}@cake67.test`;
   const password = randomBytes(24).toString("base64url");
@@ -94,7 +92,8 @@ beforeAll(async () => {
   await service!.from("staff").insert({ user_id: adminId, name: "QA entrega", role: "admin" });
   admin = createClient<Database>(url!, anonKey!, options);
   await admin.auth.signInWithPassword({ email, password });
-  await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: ids.store, p_quantity: 20 });
+  deliveryProduct = await createDeliveryProduct(service!, admin, ids.store, run);
+  ids.product = deliveryProduct.productId;
 });
 
 afterAll(async () => {
@@ -105,7 +104,7 @@ afterAll(async () => {
     await service!.from("orders").delete().in("code", codes);
   }
   if (quotes.length) await service!.from("delivery_quotes").delete().in("id", quotes);
-  await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: ids.store, p_quantity: original });
+  await deliveryProduct?.remove();
   await service!.auth.admin.deleteUser(adminId);
 });
 
@@ -150,11 +149,12 @@ describe.skipIf(!configured)("delivery fee (stage 11)", () => {
     expect(error?.details).toBe("delivery_district");
   });
 
-  it("keeps the free-text address of the site before this stage", async () => {
-    const row = await saved(await order(9, { delivery_address: "Rua antiga, 10" }));
-    expect(row.delivery_address).toBe("Rua antiga, 10");
-    expect(row.delivery_street).toBeNull();
-    expect(row.delivery_fee_cents).toBeNull();
+  // Stage 13: the free-text address of the site before stage 11 no longer
+  // takes a delivery-menu order.
+  it("needs the address in fields for a delivery-menu order", async () => {
+    const { error } = await order(9, { delivery_address: "Rua antiga, 10" });
+    expect(error?.code).toBe("CK011");
+    expect(error?.details).toBe("delivery_street");
   });
 
   it("anon and staff cannot read quotes", async () => {

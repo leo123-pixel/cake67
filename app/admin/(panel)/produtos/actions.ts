@@ -8,7 +8,7 @@ import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
 import { getAdminProduct } from "@/lib/admin/products";
 import { PRODUCT_BUCKET } from "@/lib/images";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
-import { productSchema, toProductRow } from "@/lib/validators/product";
+import { productCategoryProblem, productSchema, toProductRow } from "@/lib/validators/product";
 
 const ARRAY_FIELDS = ["store_ids", "weights_kg", "addon_ids"];
 
@@ -25,16 +25,10 @@ export async function saveProduct(
   if (!parsed.success) return invalid(parsed.error, values);
 
   const { supabase } = context;
-  if (parsed.data.type === "vitrine_kg") {
-    const { data: category } = await supabase.from("categories").select("kind").eq("id", parsed.data.category_id).maybeSingle();
-    if (category?.kind !== "vitrine") {
-      return {
-        ok: false,
-        message: "Confira os campos destacados.",
-        fieldErrors: { category_id: ["Bolo inteiro da vitrine precisa de uma categoria de vitrine"] },
-        values,
-      };
-    }
+  const { data: category } = await supabase.from("categories").select("kind").eq("id", parsed.data.category_id).maybeSingle();
+  const categoryProblem = productCategoryProblem(parsed.data.type, category?.kind ?? null);
+  if (categoryProblem) {
+    return { ok: false, message: "Confira os campos destacados.", fieldErrors: { category_id: [categoryProblem] }, values };
   }
   const row = toProductRow(parsed.data);
   let id = productId;

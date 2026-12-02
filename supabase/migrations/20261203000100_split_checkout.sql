@@ -842,10 +842,6 @@ begin
 end;
 $$;
 
--- Same as stage 06, plus online_cents (charged through the site, paid) in the
--- totals and per store. Same keys as the Stripe version, so the panel and the
--- integration tests keep working.
-
 -- grants ------------------------------------------------------------------------------------
 
 revoke execute on function public.own_delivery_fee(numeric) from public, anon, authenticated;

@@ -93,7 +93,7 @@ Cada feature = uma etapa do SPEC (seção 11). Uma por vez, com commit e deploy 
 - Link Delivery no header; seção Delivery na home com cardápio próprio por loja (categoria `delivery`, estoque por loja) (AD-022)
 - Pedido de delivery separado e sempre com entrega; vitrine só retirada; `create_order` confere (`CK017`)
 
-**14 · Checkout dividido** - IN PROGRESS (código na branch `claude/kind-knuth-ag2n34` em 2026-12-02; falta aplicar a migration, `test:integration`, PR e deploy)
+**14 · Checkout dividido** - IN PROGRESS (código na branch `claude/kind-knuth-ag2n34`, migration aplicada e `test:integration` passando em 2026-12-02; falta PR e deploy)
 
 - Carrinho com parte de hoje e encomenda vira dois pedidos ligados, cada um com sua loja (AD-023)
 - Encomenda com entrega só pela Afonso Pena, carro próprio, taxa por km (tabela em Configurações); CEP pelo ViaCEP

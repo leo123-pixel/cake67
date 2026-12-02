@@ -307,6 +307,10 @@ export type Database = {
           paid_at: string | null;
           payment_valid_until: string | null;
           payment_note: string | null;
+          checkout_id: string | null;
+          payment_lead_id: string | null;
+          delivery_km: number | null;
+          own_delivery: boolean;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -349,6 +353,10 @@ export type Database = {
           paid_at?: string | null;
           payment_valid_until?: string | null;
           payment_note?: string | null;
+          checkout_id?: string | null;
+          payment_lead_id?: string | null;
+          delivery_km?: number | null;
+          own_delivery?: boolean;
         } & Partial<Timestamps>;
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [
@@ -639,6 +647,11 @@ export type Database = {
           privacy_text: string;
           privacy_reviewed: boolean;
           updated_at: string;
+          own_delivery_store_id: string | null;
+          own_delivery_base_km: number;
+          own_delivery_base_cents: number;
+          own_delivery_km_cents: number;
+          own_delivery_max_km: number;
         };
         Insert: {
           id?: number;
@@ -648,9 +661,22 @@ export type Database = {
           privacy_text?: string;
           privacy_reviewed?: boolean;
           updated_at?: string;
+          own_delivery_store_id?: string | null;
+          own_delivery_base_km?: number;
+          own_delivery_base_cents?: number;
+          own_delivery_km_cents?: number;
+          own_delivery_max_km?: number;
         };
         Update: Partial<Database["public"]["Tables"]["settings"]["Insert"]>;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "settings_own_delivery_store_id_fkey";
+            columns: ["own_delivery_store_id"];
+            isOneToOne: false;
+            referencedRelation: "stores";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
@@ -683,6 +709,8 @@ export type Database = {
       count_stock: { Args: { p_store_id: string; p_items: Json }; Returns: number };
       quote_order: { Args: { p_store_id: string; p_items: Json }; Returns: Json };
       create_order: { Args: { p_store_id: string; p_customer: Json; p_items: Json }; Returns: Json };
+      create_checkout: { Args: { p_customer: Json; p_parts: Json }; Returns: Json };
+      own_delivery_fee: { Args: { p_km: number }; Returns: number | null };
       get_order_public: { Args: { p_code: string; p_token: string }; Returns: Json };
       get_order_delivery: { Args: { p_code: string; p_token: string }; Returns: Json };
       get_public_settings: { Args: never; Returns: Json };

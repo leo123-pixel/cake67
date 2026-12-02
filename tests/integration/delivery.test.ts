@@ -118,7 +118,7 @@ describe.skipIf(!configured)("delivery fee (stage 11)", () => {
     expect(row.delivery_address).toContain("1500 · Centro");
 
     const { data } = await anon!.rpc("get_order_delivery", { p_code: row.code, p_token: row.public_token });
-    expect(data).toEqual({ delivery_fee_cents: 1240, total_cents: row.total_cents });
+    expect(data).toEqual({ delivery_fee_cents: 1240, total_cents: row.total_cents, delivery_km: null, own_delivery: false });
     const { data: wrong } = await anon!.rpc("get_order_delivery", { p_code: row.code, p_token: "0".repeat(32) });
     expect(wrong).toBeNull();
   });

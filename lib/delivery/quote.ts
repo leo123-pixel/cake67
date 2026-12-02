@@ -13,7 +13,8 @@ const FAILURE_TTL_MINUTES = 2;
 const MAX_QUOTES_PER_STORE_PER_MINUTE = 60;
 
 export type DeliveryQuote =
-  | { ok: true; quoteId: string; feeCents: number }
+  // km: distance Juma estimated (stage 14 uses it for the own delivery table).
+  | { ok: true; quoteId: string; feeCents: number; km: number | null }
   | { ok: false; reason: "not_configured" | "failed" | "busy" };
 
 function minutesAgo(minutes: number): string {
@@ -48,7 +49,7 @@ async function quote(storeId: string, to: DeliveryAddress): Promise<DeliveryQuot
   const key = addressKey(to);
   const { data: recent, error: recentError } = await supabase
     .from("delivery_quotes")
-    .select("id, status, fee_cents, created_at")
+    .select("id, status, fee_cents, km, created_at")
     .eq("store_id", storeId)
     .eq("address_key", key)
     .eq("category_id", store.delivery_category_id!)
@@ -57,7 +58,9 @@ async function quote(storeId: string, to: DeliveryAddress): Promise<DeliveryQuot
     .limit(1)
     .maybeSingle();
   if (recentError) console.error(`delivery quote: lookup ${recentError.message}`);
-  if (recent?.status === "ok" && recent.fee_cents) return { ok: true, quoteId: recent.id, feeCents: recent.fee_cents };
+  if (recent?.status === "ok" && recent.fee_cents) {
+    return { ok: true, quoteId: recent.id, feeCents: recent.fee_cents, km: toKm(recent.km) };
+  }
   if (recent?.status === "falhou" && recent.created_at >= minutesAgo(FAILURE_TTL_MINUTES)) return { ok: false, reason: "failed" };
 
   const { count } = await supabase
@@ -93,7 +96,15 @@ async function quote(storeId: string, to: DeliveryAddress): Promise<DeliveryQuot
     console.error(`delivery quote: save ${saveError.message}`);
     return { ok: false, reason: "failed" };
   }
-  return estimate.ok ? { ok: true, quoteId: saved.id, feeCents: estimate.feeCents } : { ok: false, reason: "failed" };
+  return estimate.ok
+    ? { ok: true, quoteId: saved.id, feeCents: estimate.feeCents, km: estimate.km }
+    : { ok: false, reason: "failed" };
+}
+
+// numeric comes back as a string or a number depending on the driver.
+function toKm(value: unknown): number | null {
+  const km = Number(value);
+  return value === null || value === undefined || !Number.isFinite(km) ? null : km;
 }
 
 export function hasJumaCredentials(): boolean {

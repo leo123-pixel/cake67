@@ -191,6 +191,11 @@ values (
 )
 on conflict (id) do nothing;
 
+-- Stage 14: Afonso Pena delivers the made-to-order cakes.
+update public.settings
+set own_delivery_store_id = (select id from public.stores where slug = 'afonso-pena')
+where id = 1 and own_delivery_store_id is null;
+
 -- opening balance movements (see migration 20260928000100_stock) ----------
 
 insert into public.stock_movements

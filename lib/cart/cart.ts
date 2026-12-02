@@ -33,7 +33,10 @@ export type CartLine = {
 // What the home cake builder picked; checkout starts from it and validates again.
 export type CartPreference = { fulfillment: "retirada" | "entrega"; day: string };
 
-export type Cart = { storeSlug: string | null; lines: CartLine[]; preferred?: CartPreference };
+// storeSlug: store of the delivery or vitrine part (and of the whole cart
+// before stage 14). madeStoreSlug: store of the made-to-order part; falls back
+// to storeSlug.
+export type Cart = { storeSlug: string | null; madeStoreSlug?: string; lines: CartLine[]; preferred?: CartPreference };
 
 export const EMPTY_CART: Cart = { storeSlug: null, lines: [] };
 export const MAX_VITRINE_QTY = 10;
@@ -54,24 +57,45 @@ function clampQty(type: ProductKind, qty: number) {
   return type === "vitrine" ? Math.min(qty, MAX_VITRINE_QTY) : qty;
 }
 
-// Stage 13: "delivery" when the cart holds delivery items, else "loja".
-export type CartChannel = "delivery" | "loja";
+// Stage 14 (AD-023): a cart has up to two parts, each one an order: the
+// ready-now part (delivery or vitrine, never both) and the made-to-order part.
+export type LinePart = "delivery" | "vitrine" | "encomenda";
+export type ReadyKind = "delivery" | "vitrine";
 
-export function cartChannel(cart: Cart): CartChannel | null {
-  if (cart.lines.length === 0) return null;
-  return cart.lines.some((l) => l.channel === "delivery") ? "delivery" : "loja";
+export function linePart(line: Pick<CartLine, "type" | "channel">): LinePart {
+  if (line.channel === "delivery") return "delivery";
+  return line.type === "vitrine" || line.type === "vitrine_kg" ? "vitrine" : "encomenda";
 }
 
-// Adding this line would mix delivery with vitrine or made-to-order items.
-export function mixesChannels(cart: Cart, line: Pick<CartLine, "channel">): boolean {
-  const current = cartChannel(cart);
-  return current !== null && current !== (line.channel === "delivery" ? "delivery" : "loja");
+export function readyKind(cart: Cart): ReadyKind | null {
+  const kinds = cart.lines.map(linePart);
+  if (kinds.includes("delivery")) return "delivery";
+  return kinds.includes("vitrine") ? "vitrine" : null;
 }
 
-// What a delivery-only cart allows at checkout; null = both.
-export function allowedFulfillment(cart: Cart): "retirada" | "entrega" | null {
-  if (cartChannel(cart) === "delivery") return "entrega";
-  return cart.lines.some((l) => l.type === "vitrine" || l.type === "vitrine_kg") ? "retirada" : null;
+// Adding this line would mix delivery with vitrine items (made-to-order items
+// go with either).
+export function mixesChannels(cart: Cart, line: Pick<CartLine, "type" | "channel">): boolean {
+  const part = linePart(line);
+  const current = readyKind(cart);
+  return part !== "encomenda" && current !== null && current !== part;
+}
+
+export type CartParts = {
+  ready: { kind: ReadyKind; lines: CartLine[] } | null;
+  made: CartLine[];
+};
+
+export function splitCart(cart: Cart): CartParts {
+  const kind = readyKind(cart);
+  const ready = cart.lines.filter((l) => linePart(l) !== "encomenda");
+  const made = cart.lines.filter((l) => linePart(l) === "encomenda");
+  return { ready: kind && ready.length ? { kind, lines: ready } : null, made };
+}
+
+// How the ready-now part leaves: delivery by delivery, vitrine by pickup.
+export function readyFulfillment(kind: ReadyKind): "retirada" | "entrega" {
+  return kind === "delivery" ? "entrega" : "retirada";
 }
 
 export function addLine(cart: Cart, line: Omit<CartLine, "key">): Cart {
@@ -116,8 +140,9 @@ export type OrderItemInput = {
   piece_id?: string;
 };
 
-export function toOrderItems(cart: Cart): OrderItemInput[] {
-  return cart.lines.map((l) => ({ product_id: l.productId, qty: l.qty, ...l.options }));
+export function toOrderItems(cart: Cart | CartLine[]): OrderItemInput[] {
+  const lines = Array.isArray(cart) ? cart : cart.lines;
+  return lines.map((l) => ({ product_id: l.productId, qty: l.qty, ...l.options }));
 }
 
 export function parsePreference(value: unknown): CartPreference | undefined {
@@ -142,6 +167,7 @@ export function parseStoredCart(raw: string | null): Cart {
     const preferred = parsePreference(value.preferred);
     return {
       storeSlug: typeof value.storeSlug === "string" ? value.storeSlug : null,
+      ...(typeof value.madeStoreSlug === "string" ? { madeStoreSlug: value.madeStoreSlug } : {}),
       lines: lines.slice(0, MAX_LINES),
       ...(preferred ? { preferred } : {}),
     };

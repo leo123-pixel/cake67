@@ -1,3 +1,4 @@
+import type { ChangeEvent } from "react";
 import { centsToInput } from "@/lib/money";
 
 type Props = {
@@ -8,10 +9,11 @@ type Props = {
   defaultValue?: string;
   invalid?: boolean;
   required?: boolean;
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
 };
 
 // Plain text so "24,90" and "R$ 24,90" both work; parsed on the server.
-export function MoneyInput({ name, id = name, defaultCents, defaultValue, invalid, required }: Props) {
+export function MoneyInput({ name, id = name, defaultCents, defaultValue, invalid, required, onChange }: Props) {
   const initial = defaultValue ?? (defaultCents == null ? "" : centsToInput(defaultCents));
   return (
     <div className="relative">
@@ -24,6 +26,7 @@ export function MoneyInput({ name, id = name, defaultCents, defaultValue, invali
         placeholder="0,00"
         defaultValue={initial}
         required={required}
+        onChange={onChange}
         aria-invalid={invalid}
         className="field-input pl-10"
       />

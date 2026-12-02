@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ChangeEvent, useRef, useState } from "react";
 import { Field, FormMessage } from "@/components/admin/field";
+import { MoneyInput } from "@/components/admin/money-input";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { useAdminForm } from "@/components/admin/use-admin-form";
 import type { FieldErrors } from "@/lib/validators/common";
-import { describeTemplateProblems, RESERVATION_RANGE } from "@/lib/validators/settings";
+import { describeTemplateProblems, OWN_DELIVERY_KM_MAX, RESERVATION_RANGE } from "@/lib/validators/settings";
+import { centsToInput, formatBRL, parseBRL } from "@/lib/money";
 import {
   CONFIRMATION_TEMPLATE,
   ORDER_TEMPLATE,
@@ -22,13 +24,45 @@ export type SettingsValues = {
   confirmation_whatsapp_template: string;
   privacy_text: string;
   privacy_reviewed: boolean;
+  own_delivery_store_id: string | null;
+  own_delivery_base_km: number;
+  own_delivery_base_cents: number;
+  own_delivery_km_cents: number;
+  own_delivery_max_km: number;
 };
+
+export type StoreOption = { id: string; name: string; active: boolean };
+
+// Raw text of the own delivery fields, echoed after a failed submit.
+type OwnDeliveryText = {
+  base_km: string;
+  base_value: string;
+  km_value: string;
+  max_km: string;
+};
+
+function kmText(km: number) {
+  return String(km).replace(".", ",");
+}
 
 const SAMPLE_LINK = "https://cake67.vercel.app/pedido/C67-000123?t=…";
 
-export function SettingsForm({ settings }: { settings: SettingsValues }) {
+export function SettingsForm({ settings, stores }: { settings: SettingsValues; stores: StoreOption[] }) {
   const [state, action, round] = useAdminForm(saveSettings);
   const echoed = state.values;
+  const ownText: OwnDeliveryText = echoed
+    ? {
+        base_km: String(echoed.own_delivery_base_km ?? ""),
+        base_value: String(echoed.own_delivery_base_cents ?? ""),
+        km_value: String(echoed.own_delivery_km_cents ?? ""),
+        max_km: String(echoed.own_delivery_max_km ?? ""),
+      }
+    : {
+        base_km: kmText(settings.own_delivery_base_km),
+        base_value: centsToInput(settings.own_delivery_base_cents),
+        km_value: centsToInput(settings.own_delivery_km_cents),
+        max_km: kmText(settings.own_delivery_max_km),
+      };
   const initial: SettingsValues = echoed
     ? {
         reservation_minutes: Number(echoed.reservation_minutes) || settings.reservation_minutes,
@@ -36,6 +70,11 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
         confirmation_whatsapp_template: String(echoed.confirmation_whatsapp_template ?? ""),
         privacy_text: String(echoed.privacy_text ?? ""),
         privacy_reviewed: echoed.privacy_reviewed === "on",
+        own_delivery_store_id: String(echoed.own_delivery_store_id ?? "") || null,
+        own_delivery_base_km: settings.own_delivery_base_km,
+        own_delivery_base_cents: settings.own_delivery_base_cents,
+        own_delivery_km_cents: settings.own_delivery_km_cents,
+        own_delivery_max_km: settings.own_delivery_max_km,
       }
     : settings;
 
@@ -44,6 +83,12 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
     <form key={round} action={action} className="space-y-10">
       <FormMessage state={state} />
       <SettingsFields initial={initial} errors={state.fieldErrors ?? {}} />
+      <OwnDeliveryFields
+        storeId={initial.own_delivery_store_id}
+        text={ownText}
+        stores={stores}
+        errors={state.fieldErrors ?? {}}
+      />
       <SubmitButton className="btn btn-primary w-full sm:w-auto">Salvar configurações</SubmitButton>
     </form>
   );
@@ -216,6 +261,119 @@ function TemplateEditor({ legend, intro, name, spec, initial, errors, preview }:
           </div>
         ))}
       </dl>
+    </fieldset>
+  );
+}
+
+type OwnDeliveryProps = {
+  storeId: string | null;
+  text: OwnDeliveryText;
+  stores: StoreOption[];
+  errors: FieldErrors;
+};
+
+// Fee table for the made-to-order cakes delivered by the store's own car.
+function OwnDeliveryFields({ storeId, text, stores, errors }: OwnDeliveryProps) {
+  const [values, setValues] = useState(text);
+  const baseKm = Number(values.base_km.replace(",", "."));
+  const maxKm = Number(values.max_km.replace(",", "."));
+  const base = parseBRL(values.base_value);
+  const perKm = parseBRL(values.km_value);
+  const ready = baseKm > 0 && maxKm >= baseKm && base !== null && perKm !== null;
+
+  function edit(key: keyof OwnDeliveryText) {
+    return (event: ChangeEvent<HTMLInputElement>) => setValues({ ...values, [key]: event.target.value });
+  }
+
+  return (
+    <fieldset className="space-y-4">
+      <legend className="mb-2 text-xl text-olive">Entrega da loja (encomendas)</legend>
+      <p className="text-sm text-cocoa-soft">
+        Bolos e encomendas saem com o carro da loja. A distância vem do endereço do cliente; a taxa segue a tabela abaixo. Acima
+        do limite o cliente combina a entrega pelo WhatsApp.
+      </p>
+      <Field
+        label="Loja que entrega"
+        name="own_delivery_store_id"
+        errors={errors.own_delivery_store_id}
+        hint="Sem loja, encomenda só tem retirada."
+      >
+        <select
+          id="own_delivery_store_id"
+          name="own_delivery_store_id"
+          defaultValue={storeId ?? ""}
+          className="field-input sm:w-72"
+        >
+          <option value="">Nenhuma (só retirada)</option>
+          {stores.map((store) => (
+            <option key={store.id} value={store.id}>
+              {store.name}
+              {store.active ? "" : " (inativa)"}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Taxa fixa até (km)" name="own_delivery_base_km" errors={errors.own_delivery_base_km}>
+          <input
+            id="own_delivery_base_km"
+            name="own_delivery_base_km"
+            inputMode="decimal"
+            required
+            value={values.base_km}
+            onChange={edit("base_km")}
+            aria-invalid={Boolean(errors.own_delivery_base_km)}
+            className="field-input sm:w-40"
+          />
+        </Field>
+        <Field label="Valor da taxa fixa" name="own_delivery_base_cents" errors={errors.own_delivery_base_cents}>
+          <MoneyInput
+            name="own_delivery_base_cents"
+            defaultValue={values.base_value}
+            onChange={edit("base_value")}
+            required
+            invalid={Boolean(errors.own_delivery_base_cents)}
+          />
+        </Field>
+        <Field
+          label="Valor por km a mais"
+          name="own_delivery_km_cents"
+          errors={errors.own_delivery_km_cents}
+          hint="Cobrado por km começado: 4,1 km conta como 5."
+        >
+          <MoneyInput
+            name="own_delivery_km_cents"
+            defaultValue={values.km_value}
+            onChange={edit("km_value")}
+            required
+            invalid={Boolean(errors.own_delivery_km_cents)}
+          />
+        </Field>
+        <Field
+          label="Entrega até (km)"
+          name="own_delivery_max_km"
+          errors={errors.own_delivery_max_km}
+          hint={`Até ${OWN_DELIVERY_KM_MAX} km.`}
+        >
+          <input
+            id="own_delivery_max_km"
+            name="own_delivery_max_km"
+            inputMode="decimal"
+            required
+            value={values.max_km}
+            onChange={edit("max_km")}
+            aria-invalid={Boolean(errors.own_delivery_max_km)}
+            className="field-input sm:w-40"
+          />
+        </Field>
+      </div>
+      {ready && (
+        <p className="rounded-2xl bg-white p-4 text-sm" aria-live="polite">
+          {formatBRL(base)} até {kmText(baseKm)} km; depois, + {formatBRL(perKm)} por km até {kmText(maxKm)} km (máximo{" "}
+          {formatBRL(base + Math.ceil(Math.round((maxKm - baseKm) * 10) / 10) * perKm)}
+          ). Mais que isso, a combinar.
+        </p>
+      )}
     </fieldset>
   );
 }

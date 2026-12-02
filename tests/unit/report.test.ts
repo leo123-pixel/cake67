@@ -122,6 +122,11 @@ describe("settingsSchema", () => {
     confirmation_whatsapp_template: "Pedido {codigo} confirmado. {link}",
     privacy_text: "Texto",
     privacy_reviewed: "on",
+    own_delivery_store_id: "",
+    own_delivery_base_km: "4",
+    own_delivery_base_cents: "20,00",
+    own_delivery_km_cents: "5,00",
+    own_delivery_max_km: "7",
   };
 
   it("accepts valid settings", () => {

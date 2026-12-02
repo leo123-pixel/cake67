@@ -88,10 +88,16 @@ Cada feature = uma etapa do SPEC (seção 11). Uma por vez, com commit e deploy 
 - Pedido só de vitrine (retirada, ou entrega com taxa calculada) paga no site com Pix ou cartão, na conta InfinitePay do CNPJ da loja; encomenda e taxa a combinar seguem no WhatsApp (AD-021)
 - Webhook confirmado por `payment_check`, idempotente por `transaction_nsu`; painel com status, forma, valor pago e comprovante. Substitui a etapa da Stripe (AD-019), que não foi ao ar
 
-**13 · Cardápio de delivery** - IN PROGRESS (no ar e migrations aplicadas em 2026-12-02; falta `test:integration` e cadastrar o cardápio)
+**13 · Cardápio de delivery** - DONE (no ar e migrations aplicadas em 2026-12-02; `test:integration` passando; falta só cadastrar o cardápio no painel)
 
 - Link Delivery no header; seção Delivery na home com cardápio próprio por loja (categoria `delivery`, estoque por loja) (AD-022)
 - Pedido de delivery separado e sempre com entrega; vitrine só retirada; `create_order` confere (`CK017`)
+
+**14 · Checkout dividido** - IN PROGRESS (código na branch `claude/kind-knuth-ag2n34`, migration aplicada e `test:integration` passando em 2026-12-02; falta PR e deploy)
+
+- Carrinho com parte de hoje e encomenda vira dois pedidos ligados, cada um com sua loja (AD-023)
+- Encomenda com entrega só pela Afonso Pena, carro próprio, taxa por km (tabela em Configurações); CEP pelo ViaCEP
+- Encomenda paga online; partes da mesma loja num link só
 
 ---
 

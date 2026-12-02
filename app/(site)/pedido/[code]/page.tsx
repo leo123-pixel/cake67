@@ -9,7 +9,8 @@ import { describeMethod, describePaid } from "@/lib/payments/labels";
 import { onlinePaymentReady } from "@/lib/payments/server";
 import { publicStatus } from "@/lib/order-status";
 import { buildTimeline } from "@/lib/order-timeline";
-import { getOrderPublic, getPublicSettings } from "@/lib/storefront";
+import { getOrderPublic, getPublicSettings, type LinkedOrder } from "@/lib/storefront";
+import { formatDateTime } from "@/lib/datetime";
 import {
   describeConfirmedFulfillment,
   describeFulfillment,
@@ -17,6 +18,44 @@ import {
   renderOrderMessage,
   whatsappLink,
 } from "@/lib/whatsapp";
+
+// Stage 14 (AD-023): the other part of the same checkout.
+function LinkedPart({ order, paidTogether }: { order: LinkedOrder; paidTogether: boolean }) {
+  const kind = order.has_made_to_order ? "Encomenda" : order.fulfillment === "entrega" ? "Delivery" : "Vitrine";
+  const paid = order.payment_status === "pago" || order.payment_status === "conferir";
+  const payable = order.status === "novo" && !paid && onlinePaymentReady(order.handle);
+  const href = `/pedido/${order.code}?t=${order.token}`;
+  return (
+    <section className="space-y-3 rounded-3xl border border-olive/30 bg-white p-5">
+      <p className="text-xs font-medium tracking-[0.32em] text-raspberry uppercase">{kind} · outra parte do seu pedido</p>
+      <p className="font-medium">
+        <Link href={href} className="text-olive underline tabular-nums">
+          {order.code}
+        </Link>{" "}
+        · {order.store_name}
+        {order.scheduled_for && ` · ${formatDateTime(order.scheduled_for)}`}
+      </p>
+      <p className="text-sm">
+        {paidTogether
+          ? "Paga junto com este pedido."
+          : paid
+            ? "Pagamento recebido."
+            : payable
+              ? `Falta pagar ${formatBRL(order.total_cents)}${order.fulfillment === "entrega" ? " (com a entrega)" : ""}.`
+              : order.status === "novo"
+                ? "Finalize esta parte pelo WhatsApp na página dela."
+                : publicStatus(order.status, order.fulfillment).title}
+      </p>
+      {payable && !paidTogether ? (
+        <PayButton code={order.code} token={order.token} label={`Pagar ${kind.toLowerCase()} (${order.store_name})`} />
+      ) : (
+        <Link href={href} className="btn btn-secondary w-full">
+          Ver {kind.toLowerCase()}
+        </Link>
+      )}
+    </section>
+  );
+}
 
 export const metadata: Metadata = { title: "Seu pedido", robots: { index: false, follow: false } };
 
@@ -116,6 +155,10 @@ export default async function OrderPage({ params, searchParams }: Props) {
           </a>
         )}
 
+        {order.linked.map((linked) => (
+          <LinkedPart key={linked.code} order={linked} paidTogether={(payment.paid_with ?? []).includes(linked.code)} />
+        ))}
+
         <OrderTimeline timeline={buildTimeline(order)} />
 
         <section className="space-y-3 rounded-3xl border border-cocoa/10 bg-white p-5">
@@ -143,7 +186,10 @@ export default async function OrderPage({ params, searchParams }: Props) {
             ) : (
               <>
                 <p className="flex justify-between text-sm">
-                  <span>Entrega</span>
+                  <span>
+                    Entrega
+                    {order.own_delivery && ` da loja${order.delivery_km !== null ? ` · ${order.delivery_km.toLocaleString("pt-BR")} km` : ""}`}
+                  </span>
                   <span className="tabular-nums">{formatBRL(order.delivery_fee_cents)}</span>
                 </p>
                 <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">

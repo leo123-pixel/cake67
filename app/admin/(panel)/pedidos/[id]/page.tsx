@@ -27,7 +27,7 @@ export default async function OrderDetailPage({ params }: Props) {
   // RLS hides orders from other stores: they come back as not found.
   const [detail, confirmationTemplate] = await Promise.all([getOrder(supabase, id), getConfirmationTemplate(supabase)]);
   if (!detail) notFound();
-  const { order, items, events, paymentEvents } = detail;
+  const { order, items, events, paymentEvents, linked, paidWith } = detail;
   const moneyIn = order.payment_status === "pago" || order.payment_status === "conferir";
 
   const left = order.status === "novo" ? minutesLeft(order.expires_at) : null;
@@ -57,6 +57,30 @@ export default async function OrderDetailPage({ params }: Props) {
         </p>
       </header>
 
+      {linked.length > 0 && (
+        <section className="space-y-2 rounded-2xl border border-olive/30 bg-olive/5 p-4">
+          <h2 className="text-xl text-olive">Outra parte do mesmo pedido</h2>
+          <p className="text-sm text-cocoa-soft">
+            O cliente fez um checkout com duas partes (pronta entrega e encomenda). Cada parte é um pedido, com data e status próprios.
+          </p>
+          <ul className="space-y-1 text-sm">
+            {linked.map((part) => (
+              <li key={part.id} className="flex flex-wrap items-center gap-2">
+                <Link href={`/admin/pedidos/${part.id}`} className="font-medium text-olive underline tabular-nums">
+                  {part.code}
+                </Link>
+                <StatusBadge tone={STATUS_TONES[part.status]}>{STATUS_LABELS[part.status]}</StatusBadge>
+                <span>
+                  {part.has_made_to_order ? "Encomenda" : part.fulfillment === "entrega" ? "Delivery" : "Vitrine"}
+                  {part.store ? ` · ${part.store.name}` : ""}
+                  {part.scheduled_for ? ` · ${formatPickup(part.scheduled_for)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <OrderActions
         orderId={order.id}
         status={order.status}
@@ -71,6 +95,12 @@ export default async function OrderDetailPage({ params }: Props) {
             <h2 className="text-xl text-olive">Pagamento online</h2>
             <StatusBadge tone={PAYMENT_STATUS_TONES[order.payment_status]}>{PAYMENT_STATUS_LABELS[order.payment_status]}</StatusBadge>
           </div>
+          {paidWith.length > 0 && (
+            <p className="text-sm">
+              Pago no mesmo link que {paidWith.join(", ")}. O valor cobrado abaixo é o deste pedido; a transação fica no
+              pedido {order.transaction_nsu ? "atual" : "que abriu o link"}.
+            </p>
+          )}
           {order.payment_note && (
             <p role="alert" className="rounded-xl bg-raspberry/10 p-3 text-sm text-raspberry">
               {order.payment_note}
@@ -155,11 +185,21 @@ export default async function OrderDetailPage({ params }: Props) {
           {order.delivery_address && <p className="text-sm">{order.delivery_address}</p>}
           {order.fulfillment === "entrega" &&
             (order.delivery_fee_cents === null ? (
-              <p>
+              <p className="space-x-2">
                 <StatusBadge tone="amber">Taxa a combinar no WhatsApp</StatusBadge>
+                {order.own_delivery && (
+                  <span className="text-sm">
+                    Entrega da loja (carro){order.delivery_km !== null ? ` · ${String(order.delivery_km).replace(".", ",")} km` : ""}
+                  </span>
+                )}
               </p>
             ) : (
-              <p className="text-sm">Taxa de entrega (Juma): {formatBRL(order.delivery_fee_cents)}</p>
+              <p className="text-sm">
+                {order.own_delivery
+                  ? `Entrega da loja (carro)${order.delivery_km !== null ? ` · ${String(order.delivery_km).replace(".", ",")} km` : ""}`
+                  : "Taxa de entrega (Juma)"}
+                : {formatBRL(order.delivery_fee_cents)}
+              </p>
             ))}
           {order.notes && <p className="text-sm">Obs.: {order.notes}</p>}
           <Link href={`/admin/pedidos/${order.id}/comanda`} target="_blank" className="btn btn-secondary">

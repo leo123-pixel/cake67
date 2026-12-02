@@ -242,6 +242,22 @@ export type PublicPayment = {
   receipt_url: string | null;
   // InfiniteTag while the order can be paid on the site, else null (stage 12).
   handle: string | null;
+  // Stage 14: codes of the other parts paid in the same link.
+  paid_with?: string[];
+};
+
+// Stage 14 (AD-023): the other part of the same checkout.
+export type LinkedOrder = {
+  code: string;
+  token: string;
+  status: PublicOrder["status"];
+  has_made_to_order: boolean;
+  fulfillment: "retirada" | "entrega";
+  scheduled_for: string | null;
+  total_cents: number;
+  store_name: string;
+  payment_status: PublicPayment["status"];
+  handle: string | null;
 };
 
 export type PublicOrder = OrderSummary & {
@@ -251,6 +267,10 @@ export type PublicOrder = OrderSummary & {
   has_made_to_order: boolean;
   events: OrderEvent[];
   payment: PublicPayment;
+  linked: LinkedOrder[];
+  // Stage 14: made-to-order delivery by the store's own car, and its km.
+  own_delivery: boolean;
+  delivery_km: number | null;
 };
 
 const NO_PAYMENT: PublicPayment = {
@@ -275,14 +295,23 @@ export async function getOrderPublic(code: string, token: string): Promise<Publi
   ]);
   if (order.error) throw new Error(`Could not load order: ${order.error.message}`);
   if (delivery.error) throw new Error(`Could not load order delivery: ${delivery.error.message}`);
-  const data = order.data as Omit<PublicOrder, "delivery_fee_cents" | "total_cents"> | null;
+  const data = order.data as Omit<PublicOrder, "delivery_fee_cents" | "total_cents" | "own_delivery" | "delivery_km"> | null;
   if (!data) return null;
-  const fee = delivery.data as { delivery_fee_cents: number | null; total_cents: number } | null;
+  const fee = delivery.data as {
+    delivery_fee_cents: number | null;
+    total_cents: number;
+    own_delivery?: boolean;
+    delivery_km?: number | string | null;
+  } | null;
+  const km = fee?.delivery_km === null || fee?.delivery_km === undefined ? null : Number(fee.delivery_km);
   return {
     ...data,
     payment: data.payment ?? NO_PAYMENT,
+    linked: data.linked ?? [],
     delivery_fee_cents: fee?.delivery_fee_cents ?? null,
     total_cents: fee?.total_cents ?? data.subtotal_cents,
+    own_delivery: fee?.own_delivery ?? false,
+    delivery_km: km !== null && Number.isFinite(km) ? km : null,
   };
 }
 

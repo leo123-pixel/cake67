@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import {
   addLine,
   EMPTY_CART,
+  linePart,
   mixesChannels,
   parseStoredCart,
   removeLine,
@@ -15,12 +16,13 @@ import {
 
 const STORAGE_KEY = "cake67.cart.v1";
 
-// Stage 13: delivery is an order of its own. Asks before swapping the cart.
+// Stage 13/14: delivery and vitrine do not go together (made-to-order goes
+// with either). Asks before swapping the ready-now items.
 function confirmSwap(toDelivery: boolean): boolean {
   return window.confirm(
     toDelivery
-      ? "O delivery é um pedido separado da vitrine e das encomendas. Trocar o pedido atual por este item? Os itens que estão no pedido saem dele."
-      : "Seu pedido atual é de delivery, que é separado da vitrine e das encomendas. Trocar o pedido atual por este item? Os itens do delivery saem do pedido.",
+      ? "O delivery é separado da vitrine (retirada na loja). Trocar os itens da vitrine por este item do delivery? As encomendas continuam no pedido."
+      : "Seu pedido tem itens do delivery, que é separado da vitrine (retirada na loja). Trocar os itens do delivery por este item da vitrine? As encomendas continuam no pedido.",
   );
 }
 
@@ -72,7 +74,7 @@ export function useCart() {
       let base = read();
       if (mixesChannels(base, line)) {
         if (!confirmSwap(line.channel === "delivery")) return false;
-        base = { storeSlug: base.storeSlug, lines: [] };
+        base = { ...base, lines: base.lines.filter((l) => linePart(l) === "encomenda") };
       }
       write(addLine(storeSlug ? { ...base, storeSlug } : base, line));
       return true;
@@ -80,8 +82,10 @@ export function useCart() {
     setQty: useCallback((key: string, qty: number) => write(setQty(read(), key, qty)), []),
     remove: useCallback((key: string) => write(removeLine(read(), key)), []),
     setStore: useCallback((storeSlug: string) => write({ ...read(), storeSlug }), []),
+    // Stage 14: store of the made-to-order part.
+    setMadeStore: useCallback((madeStoreSlug: string) => write({ ...read(), madeStoreSlug }), []),
     setPreferred: useCallback((preferred: CartPreference) => write({ ...read(), preferred }), []),
     // After an order: keep the store, forget lines and the cake-builder preference.
-    clear: useCallback(() => write({ storeSlug: read().storeSlug, lines: [] }), []),
+    clear: useCallback(() => write({ storeSlug: read().storeSlug, madeStoreSlug: read().madeStoreSlug, lines: [] }), []),
   };
 }

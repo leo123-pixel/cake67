@@ -10,6 +10,7 @@ import {
   readyFulfillment,
   readyKind,
   splitCart,
+  withLineStore,
   type Cart,
 } from "@/lib/cart/cart";
 import { categorySchema } from "@/lib/validators/catalog";
@@ -29,6 +30,13 @@ describe("cart parts (stage 14)", () => {
     expect(linePart(vitrine.lines[0])).toBe("vitrine");
     expect(linePart(cake.lines[0])).toBe("encomenda");
     expect(linePart({ type: "vitrine_kg" })).toBe("vitrine");
+  });
+
+  it("keeps the store picked with a cake on the made-to-order part", () => {
+    const base = { ...delivery, storeSlug: "afonso-pena" };
+    expect(withLineStore(base, { type: "bolo_kg" }, "estiva")).toMatchObject({ storeSlug: "afonso-pena", madeStoreSlug: "estiva" });
+    expect(withLineStore(base, { type: "vitrine", channel: "delivery" }, "estiva")).toMatchObject({ storeSlug: "estiva" });
+    expect(withLineStore(base, { type: "bolo_kg" })).toBe(base);
   });
 
   it("flags mixing delivery with vitrine, both ways; made-to-order goes with either", () => {

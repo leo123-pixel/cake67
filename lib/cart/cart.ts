@@ -67,6 +67,13 @@ export function linePart(line: Pick<CartLine, "type" | "channel">): LinePart {
   return line.type === "vitrine" || line.type === "vitrine_kg" ? "vitrine" : "encomenda";
 }
 
+// Stage 14: the store picked with a made-to-order item is the store of that
+// part; it never moves the ready-now part to another store.
+export function withLineStore(cart: Cart, line: Pick<CartLine, "type" | "channel">, storeSlug?: string): Cart {
+  if (!storeSlug) return cart;
+  return linePart(line) === "encomenda" ? { ...cart, madeStoreSlug: storeSlug } : { ...cart, storeSlug };
+}
+
 export function readyKind(cart: Cart): ReadyKind | null {
   const kinds = cart.lines.map(linePart);
   if (kinds.includes("delivery")) return "delivery";

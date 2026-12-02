@@ -189,6 +189,10 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
       ? buildSlots(madeStore.hours, madeQuote.quote.earliest_schedule)
       : [];
   const selectedDay = days.find((d) => d.date === day) ?? days[0];
+  // The cake builder picks a day without the store hours; say so when it has
+  // no slot left with the lead time instead of moving it silently.
+  const preferredDay = chosenDay ? null : (cart.preferred?.day ?? null);
+  const lostDay = preferredDay && days.length > 0 && !days.some((d) => d.date === preferredDay) ? preferredDay : null;
   const reservationMinutes = (readyQuote.quote ?? madeQuote.quote)?.reservation_minutes ?? 120;
   const hours = reservationMinutes / 60;
   const reservation = Number.isInteger(hours) ? `${hours} h` : `${reservationMinutes} min`;
@@ -443,6 +447,12 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
                   ))}
                 </select>
               </div>
+            )}
+            {lostDay && selectedDay && (
+              <p className="text-sm text-cocoa-soft" role="status">
+                {formatWeekdayDate(lostDay)} não tem mais horário com a antecedência da encomenda em {madeStore.name}. O primeiro
+                dia possível é {formatWeekdayDate(selectedDay.date)}.
+              </p>
             )}
             <FieldError errors={errors} name="made_scheduled_for" />
           </div>

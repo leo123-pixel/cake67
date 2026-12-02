@@ -9,6 +9,7 @@ import {
   parseStoredCart,
   removeLine,
   setQty,
+  withLineStore,
   type Cart,
   type CartLine,
   type CartPreference,
@@ -76,7 +77,7 @@ export function useCart() {
         if (!confirmSwap(line.channel === "delivery")) return false;
         base = { ...base, lines: base.lines.filter((l) => linePart(l) === "encomenda") };
       }
-      write(addLine(storeSlug ? { ...base, storeSlug } : base, line));
+      write(addLine(withLineStore(base, line, storeSlug), line));
       return true;
     }, []),
     setQty: useCallback((key: string, qty: number) => write(setQty(read(), key, qty)), []),

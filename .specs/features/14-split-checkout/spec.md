@@ -1,6 +1,6 @@
 # 14 · Checkout dividido: pronta entrega e encomenda — Specification
 
-**Status**: Draft (aguardando aprovação do Leonardo) · respostas no Claude Code em 2026-12-02
+**Status**: Approved (Leonardo no Claude Code, 2026-12-02) · decisão AD-023
 
 ## Problem Statement
 
@@ -33,12 +33,12 @@ Esta etapa muda a AD-022 (D5: delivery separado), a AD-021 (D2: encomenda no Wha
 - **D8 · Encomenda passa a pagar online.** Toda encomenda (sozinha ou junto) pode ser paga no site, com **Prefiro combinar no WhatsApp** ao lado, como a vitrine hoje. Continua no WhatsApp: taxa a combinar, loja sem conta na InfinitePay, bolo com preço a definir.
 - **D9 · Vitrine + encomenda também separa.** Mesma regra: a vitrine vira um pedido de retirada no dia e a encomenda outro, na data dela.
 
-## Pontos a confirmar
+## Respostas (2026-12-02)
 
-1. **"Encomenda sempre online e por WhatsApp"** entendido como D8: online, com a opção de combinar no WhatsApp. Correto?
-2. **Retirada da encomenda** em qualquer loja que o cliente escolher (só a entrega é da Afonso Pena). Correto?
-3. **Horário da entrega da encomenda:** o cliente escolhe data e hora dentro do horário da Afonso Pena, como hoje. Precisa de faixas (manhã/tarde) ou de horário diferente da loja?
-4. **Contas da InfinitePay:** só a Jeribá tem hoje. Estiva e Afonso Pena vão ter conta? Até lá, a parte delas vai para o WhatsApp (D8).
+1. Encomenda paga online, com **Prefiro combinar no WhatsApp** ao lado: sim.
+2. Retirada da encomenda em qualquer loja; só a entrega é da Afonso Pena: sim.
+3. Horário da entrega da encomenda: como hoje (dia e hora no horário da loja).
+4. As três lojas têm conta da InfinitePay integrada (`payment_handle` conferido no banco).
 
 ## Out of Scope
 

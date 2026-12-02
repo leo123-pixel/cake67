@@ -8,7 +8,7 @@ import type { OrderItemSummary } from "@/lib/whatsapp";
 type Client = SupabaseClient<Database>;
 
 const LIST_COLUMNS =
-  "id, code, status, created_at, expires_at, customer_name, fulfillment, scheduled_for, subtotal_cents, total_cents, has_made_to_order, store_id, payment_status, store:stores(name)";
+  "id, code, status, created_at, expires_at, customer_name, fulfillment, scheduled_for, subtotal_cents, total_cents, has_made_to_order, store_id, payment_status, checkout_id, own_delivery, store:stores(name)";
 
 // Overdue orders become "expirado" before any list is shown (SPEC §5.6).
 async function expireOverdue(supabase: Client) {
@@ -58,8 +58,28 @@ export async function getOrder(supabase: Client, id: string) {
   if (!data) return null;
 
   const { order_items, order_events, payment_events, ...order } = data;
+
+  // Stage 14 (AD-023): the other part of the checkout and the parts paid in
+  // the same link. RLS hides parts of another store from an attendant.
+  const [linked, paidWith] = await Promise.all([
+    order.checkout_id
+      ? supabase
+          .from("orders")
+          .select("id, code, status, has_made_to_order, fulfillment, scheduled_for, payment_status, store:stores(name)")
+          .eq("checkout_id", order.checkout_id)
+          .neq("id", order.id)
+      : null,
+    order.payment_lead_id
+      ? supabase.from("orders").select("code").eq("payment_lead_id", order.payment_lead_id).neq("id", order.id)
+      : null,
+  ]);
+  if (linked?.error) throw new Error(`Could not load linked orders: ${linked.error.message}`);
+  if (paidWith?.error) throw new Error(`Could not load group payment: ${paidWith.error.message}`);
+
   return {
     order,
+    linked: linked?.data ?? [],
+    paidWith: (paidWith?.data ?? []).map((row) => row.code),
     // Stage 12: audit trail of the online payment, newest first.
     paymentEvents: [...payment_events].sort((a, b) => b.id - a.id).slice(0, 20),
     items: [...order_items]

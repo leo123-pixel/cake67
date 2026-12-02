@@ -1,7 +1,17 @@
-// Stage 13 (AD-022): delivery menu. The database enforces the same rules in
+// Stage 13 (AD-022): delivery menu; stage 14 (AD-023): cart parts. The database enforces the same rules in
 // create_order (tests/integration/delivery-menu.test.ts).
 import { describe, expect, it } from "vitest";
-import { addLine, allowedFulfillment, cartChannel, EMPTY_CART, mixesChannels, parseStoredCart, type Cart } from "@/lib/cart/cart";
+import {
+  addLine,
+  EMPTY_CART,
+  linePart,
+  mixesChannels,
+  parseStoredCart,
+  readyFulfillment,
+  readyKind,
+  splitCart,
+  type Cart,
+} from "@/lib/cart/cart";
 import { categorySchema } from "@/lib/validators/catalog";
 import { productCategoryProblem } from "@/lib/validators/product";
 
@@ -13,34 +23,47 @@ const delivery = addLine(EMPTY_CART, { productId: A, type: "vitrine", name: "Cai
 const vitrine = addLine(EMPTY_CART, { productId: B, type: "vitrine", name: "Fatia", imageUrl: img, qty: 1 });
 const cake = addLine(EMPTY_CART, { productId: B, type: "bolo_kg", name: "Bolo", imageUrl: img, qty: 1, options: { weight_kg: "2" } });
 
-describe("cart channel", () => {
-  it("is empty, delivery or store", () => {
-    expect(cartChannel(EMPTY_CART)).toBeNull();
-    expect(cartChannel(delivery)).toBe("delivery");
-    expect(cartChannel(vitrine)).toBe("loja");
-    expect(cartChannel(cake)).toBe("loja");
+describe("cart parts (stage 14)", () => {
+  it("knows the part of each line", () => {
+    expect(linePart(delivery.lines[0])).toBe("delivery");
+    expect(linePart(vitrine.lines[0])).toBe("vitrine");
+    expect(linePart(cake.lines[0])).toBe("encomenda");
+    expect(linePart({ type: "vitrine_kg" })).toBe("vitrine");
   });
 
-  it("flags mixing delivery with store items, both ways", () => {
-    expect(mixesChannels(EMPTY_CART, { channel: "delivery" })).toBe(false);
-    expect(mixesChannels(delivery, { channel: "delivery" })).toBe(false);
-    expect(mixesChannels(delivery, {})).toBe(true);
-    expect(mixesChannels(vitrine, { channel: "delivery" })).toBe(true);
-    expect(mixesChannels(cake, {})).toBe(false);
+  it("flags mixing delivery with vitrine, both ways; made-to-order goes with either", () => {
+    expect(mixesChannels(EMPTY_CART, { type: "vitrine", channel: "delivery" })).toBe(false);
+    expect(mixesChannels(delivery, { type: "vitrine", channel: "delivery" })).toBe(false);
+    expect(mixesChannels(delivery, { type: "vitrine" })).toBe(true);
+    expect(mixesChannels(vitrine, { type: "vitrine", channel: "delivery" })).toBe(true);
+    expect(mixesChannels(delivery, { type: "bolo_kg" })).toBe(false);
+    expect(mixesChannels(cake, { type: "vitrine", channel: "delivery" })).toBe(false);
+    expect(mixesChannels(cake, { type: "vitrine" })).toBe(false);
   });
 
-  it("fixes fulfillment: delivery by delivery, vitrine by pickup, cakes either", () => {
-    expect(allowedFulfillment(delivery)).toBe("entrega");
-    expect(allowedFulfillment(vitrine)).toBe("retirada");
-    expect(allowedFulfillment(cake)).toBeNull();
-    const cakeAndVitrine: Cart = { ...cake, lines: [...cake.lines, ...vitrine.lines] };
-    expect(allowedFulfillment(cakeAndVitrine)).toBe("retirada");
+  it("splits the cart into the ready-now part and the made-to-order part", () => {
+    expect(splitCart(EMPTY_CART)).toEqual({ ready: null, made: [] });
+    const both: Cart = { ...delivery, lines: [...cake.lines, ...delivery.lines] };
+    const parts = splitCart(both);
+    expect(parts.ready?.kind).toBe("delivery");
+    expect(parts.ready?.lines.map((l) => l.name)).toEqual(["Caixa"]);
+    expect(parts.made.map((l) => l.name)).toEqual(["Bolo"]);
+    expect(splitCart(vitrine).ready?.kind).toBe("vitrine");
+    expect(splitCart(cake).ready).toBeNull();
+    expect(readyKind(both)).toBe("delivery");
   });
 
-  it("keeps the delivery mark in storage and drops anything else", () => {
+  it("fixes how the ready-now part leaves: delivery by delivery, vitrine by pickup", () => {
+    expect(readyFulfillment("delivery")).toBe("entrega");
+    expect(readyFulfillment("vitrine")).toBe("retirada");
+  });
+
+  it("keeps the delivery mark and the made-to-order store in storage and drops anything else", () => {
     expect(parseStoredCart(JSON.stringify(delivery)).lines[0]?.channel).toBe("delivery");
     const forged = { ...vitrine, lines: [{ ...vitrine.lines[0], channel: "outro" }] };
     expect(parseStoredCart(JSON.stringify(forged)).lines[0]).not.toHaveProperty("channel");
+    expect(parseStoredCart(JSON.stringify({ ...cake, madeStoreSlug: "afonso-pena" })).madeStoreSlug).toBe("afonso-pena");
+    expect(parseStoredCart(JSON.stringify({ ...cake, madeStoreSlug: 5 }))).not.toHaveProperty("madeStoreSlug");
   });
 });
 

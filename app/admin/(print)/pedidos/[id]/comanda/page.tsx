@@ -22,7 +22,7 @@ export default async function OrderSlipPage({ params }: Props) {
   if (!z.uuid().safeParse(id).success) notFound();
   const detail = await getOrder(supabase, id);
   if (!detail) notFound();
-  const { order, items } = detail;
+  const { order, items, linked } = detail;
 
   return (
     <main className="mx-auto w-full max-w-[80mm] space-y-3 bg-white p-3 font-sans text-[13px] leading-snug text-black print:p-0">
@@ -33,6 +33,7 @@ export default async function OrderSlipPage({ params }: Props) {
         <p className="text-lg font-semibold">Cake 67 · {order.store?.name}</p>
         <p className="text-2xl font-bold tabular-nums">{order.code}</p>
         <p>Feito {formatDateTime(order.created_at)}</p>
+        {linked.length > 0 && <p>Junto com {linked.map((part) => part.code).join(", ")}</p>}
       </header>
 
       <section className="border-b border-dashed border-black pb-2">
@@ -65,7 +66,11 @@ export default async function OrderSlipPage({ params }: Props) {
       {order.fulfillment === "entrega" && order.delivery_fee_cents !== null && (
         <>
           <p className="flex justify-between">
-            <span>Entrega (Juma)</span>
+            <span>
+              {order.own_delivery
+                ? `Entrega da loja${order.delivery_km !== null ? ` ${String(order.delivery_km).replace(".", ",")} km` : ""}`
+                : "Entrega (Juma)"}
+            </span>
             <span className="tabular-nums">{formatBRL(order.delivery_fee_cents)}</span>
           </p>
           <p className="flex justify-between text-base font-bold">

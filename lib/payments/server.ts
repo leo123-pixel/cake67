@@ -106,7 +106,11 @@ const REFUSALS: Record<string, StartResult> = {
 
 type BeginRow = {
   order_id: string;
+  // Stage 14: the lead of the parts paid in this link; its code and token are
+  // the return address (the link may be opened from the other part).
   code: string;
+  token: string;
+  codes: string[];
   handle: string;
   amount_cents: number;
   valid_until: string;
@@ -171,8 +175,8 @@ export async function startCheckout(code: string, token: string): Promise<StartR
   }));
   const request = {
     orderNsu: begin.order_id,
-    items: buildLinkItems(begin.code, lines, begin.delivery_fee_cents, begin.amount_cents),
-    redirectUrl: returnUrl(code, token),
+    items: buildLinkItems(begin.codes.join(" + "), lines, begin.delivery_fee_cents, begin.amount_cents),
+    redirectUrl: returnUrl(begin.code, begin.token),
     webhookUrl: webhookUrl(),
     validUntil: new Date(begin.valid_until).toISOString(),
     customer: { name: begin.customer_name, whatsapp: begin.customer_whatsapp },

@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { cartChannel, MAX_VITRINE_QTY, type CartLine } from "@/lib/cart/cart";
+import { useEffect, useRef, useState } from "react";
+import { MAX_VITRINE_QTY, splitCart, type CartLine, type ReadyKind } from "@/lib/cart/cart";
+import type { Quote } from "@/app/(site)/actions";
 import { formatBRL } from "@/lib/money";
 import type { CheckoutStore } from "@/lib/storefront";
 import { useCart } from "./use-cart";
@@ -22,43 +24,42 @@ export function resolveStore(stores: CheckoutStore[], slug: string | null) {
   return stores.find((s) => s.slug === slug) ?? stores[0] ?? null;
 }
 
-export function CartView({ stores }: { stores: CheckoutStore[] }) {
-  const { cart, setQty, remove, setStore } = useCart();
-  const store = resolveStore(stores, cart.storeSlug);
-  const { quote, loading, error } = useQuote(store?.id ?? null, cart);
+// Stage 14 (AD-023): titles and notes of each part of the cart.
+export const PART_TEXT = {
+  delivery: { title: "Delivery · hoje", note: "Entregamos no seu endereço em Campo Grande, no mesmo dia." },
+  vitrine: { title: "Vitrine · retirada hoje", note: "Itens da pronta entrega, para retirar na loja." },
+  encomenda: { title: "Encomenda", note: "Feita para você, com data marcada (antecedência mínima de cada produto)." },
+} as const;
 
-  if (cart.lines.length === 0) {
-    return (
-      <div className="space-y-4 rounded-3xl border border-cocoa/10 bg-white p-8">
-        <p className="text-lg">Seu pedido está vazio.</p>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/cardapio" className="btn btn-primary">
-            Ver a vitrine
-          </Link>
-          <Link href="/encomendas" className="btn btn-secondary">
-            Encomendas
-          </Link>
-        </div>
-      </div>
-    );
-  }
+type PartProps = {
+  kind: ReadyKind | "encomenda";
+  lines: CartLine[];
+  stores: CheckoutStore[];
+  storeSlug: string | null;
+  onStore: (slug: string) => void;
+  onQuote: (state: { quote: Quote | null; loading: boolean }) => void;
+};
 
+function CartPart({ kind, lines, stores, storeSlug, onStore, onQuote }: PartProps) {
+  const { setQty, remove } = useCart();
+  const store = resolveStore(stores, storeSlug);
+  const { quote, loading, error } = useQuote(store?.id ?? null, lines);
+  const text = PART_TEXT[kind];
   const problems = quote?.lines.filter((l) => l.problem) ?? [];
-  const blocked = !quote || loading || problems.length > 0 || !quote.store_available;
 
-  const delivery = cartChannel(cart) === "delivery";
+  // Tell the page what this part costs and whether it can go on.
+  const signature = `${loading}|${quote ? JSON.stringify([quote.subtotal_cents, quote.store_available, problems.length]) : ""}`;
+  useReport(signature, () => onQuote({ quote, loading }));
 
   return (
-    <div className="space-y-6">
-      {delivery && (
-        <p className="rounded-2xl bg-peach-light p-4 text-sm">
-          Pedido de <strong>delivery</strong>: entregamos no seu endereço em Campo Grande. Itens da vitrine e encomendas
-          são um pedido separado.
-        </p>
-      )}
+    <section className="space-y-3">
+      <div className="space-y-1">
+        <h2 className="text-xl text-olive">{text.title}</h2>
+        <p className="text-sm text-cocoa-soft">{text.note}</p>
+      </div>
       <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
         Loja
-        <select value={store?.slug ?? ""} onChange={(e) => setStore(e.target.value)} className="field-input w-auto">
+        <select value={store?.slug ?? ""} onChange={(e) => onStore(e.target.value)} className="field-input w-auto">
           {stores.map((s) => (
             <option key={s.id} value={s.slug}>
               {s.name} · {s.address}
@@ -66,9 +67,12 @@ export function CartView({ stores }: { stores: CheckoutStore[] }) {
           ))}
         </select>
       </label>
+      {kind === "encomenda" && (
+        <p className="text-sm text-cocoa-soft">Se escolher entrega no checkout, a encomenda sai da loja que faz as entregas.</p>
+      )}
 
       <ul className="divide-y divide-cocoa/10 overflow-hidden rounded-3xl border border-cocoa/10 bg-white">
-        {cart.lines.map((line, index) => {
+        {lines.map((line, index) => {
           const quoted = quote?.lines[index];
           const step = stepFor(line);
           return (
@@ -142,19 +146,95 @@ export function CartView({ stores }: { stores: CheckoutStore[] }) {
         <p role="alert" className="text-raspberry">Esta loja não está recebendo pedidos agora. Escolha outra.</p>
       )}
       {problems.length > 0 && (
-        <p role="alert" className="text-raspberry">
-          Ajuste os itens marcados (remova ou troque de loja) para continuar.
+        <p role="alert" className="text-raspberry">Ajuste os itens marcados (remova ou troque de loja) para continuar.</p>
+      )}
+      <p className="flex justify-between text-sm">
+        <span>Subtotal {kind === "encomenda" ? "da encomenda" : kind === "delivery" ? "do delivery" : "da vitrine"}</span>
+        <span className="tabular-nums">{quote ? formatBRL(quote.subtotal_cents) : "…"}</span>
+      </p>
+    </section>
+  );
+}
+
+// Calls `report` when `signature` changes (after render, not during it).
+function useReport(signature: string, report: () => void) {
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (last.current === signature) return;
+    last.current = signature;
+    report();
+  });
+}
+
+type PartState = { quote: Quote | null; loading: boolean };
+
+function blocked(state: PartState | undefined): boolean {
+  return !state?.quote || state.loading || !state.quote.store_available || state.quote.lines.some((l) => l.problem);
+}
+
+export function CartView({ stores }: { stores: CheckoutStore[] }) {
+  const { cart, setStore, setMadeStore } = useCart();
+  const parts = splitCart(cart);
+  const [states, setStates] = useState<{ ready?: PartState; made?: PartState }>({});
+
+  if (cart.lines.length === 0) {
+    return (
+      <div className="space-y-4 rounded-3xl border border-cocoa/10 bg-white p-8">
+        <p className="text-lg">Seu pedido está vazio.</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/cardapio" className="btn btn-primary">
+            Ver a vitrine
+          </Link>
+          <Link href="/encomendas" className="btn btn-secondary">
+            Encomendas
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const both = parts.ready !== null && parts.made.length > 0;
+  const waiting = (parts.ready && blocked(states.ready)) || (parts.made.length > 0 && blocked(states.made));
+  const loading = (parts.ready && !states.ready?.quote) || (parts.made.length > 0 && !states.made?.quote);
+  const subtotal = (parts.ready ? (states.ready?.quote?.subtotal_cents ?? 0) : 0) + (parts.made.length ? (states.made?.quote?.subtotal_cents ?? 0) : 0);
+
+  return (
+    <div className="space-y-8">
+      {both && (
+        <p className="rounded-2xl bg-peach-light p-4 text-sm">
+          Seu pedido tem duas partes, com datas diferentes: cada uma vira um pedido, com a sua loja e o seu código. Você
+          finaliza as duas juntas no checkout.
         </p>
+      )}
+      {parts.ready && (
+        <CartPart
+          kind={parts.ready.kind}
+          lines={parts.ready.lines}
+          stores={stores}
+          storeSlug={cart.storeSlug}
+          onStore={setStore}
+          onQuote={(state) => setStates((s) => ({ ...s, ready: state }))}
+        />
+      )}
+      {parts.made.length > 0 && (
+        <CartPart
+          kind="encomenda"
+          lines={parts.made}
+          stores={stores}
+          storeSlug={cart.madeStoreSlug ?? cart.storeSlug}
+          onStore={setMadeStore}
+          onQuote={(state) => setStates((s) => ({ ...s, made: state }))}
+        />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-olive p-5 text-linen">
         <div>
-          <p className="text-sm text-linen/80">Subtotal</p>
-          <p className="text-2xl tabular-nums text-peach">{quote ? formatBRL(quote.subtotal_cents) : "…"}</p>
+          <p className="text-sm text-linen/80">{both ? "Subtotal das duas partes" : "Subtotal"}</p>
+          <p className="text-2xl tabular-nums text-peach">{loading ? "…" : formatBRL(subtotal)}</p>
         </div>
-        {blocked ? (
+        {waiting ? (
           <span aria-disabled className="btn cursor-not-allowed bg-peach/50 text-cocoa">
-            {loading || !quote ? "Calculando…" : "Continuar"}
+            {loading ? "Calculando…" : "Continuar"}
           </span>
         ) : (
           <Link href="/checkout" className="btn bg-peach text-cocoa hover:bg-peach-light">

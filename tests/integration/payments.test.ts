@@ -160,7 +160,7 @@ describe.skipIf(!configured)("online payment (stage 12)", () => {
     expect((await settle(row.id, `nsu-${run}-3`, row.total_cents)).data).toMatchObject({ action: "ignore" });
   });
 
-  it("keeps made-to-order and fee a combinar on WhatsApp", async () => {
+  it("keeps a delivery fee a combinar on WhatsApp", async () => {
     const delivery = await newOrder(
       5,
       { fulfillment: "entrega", delivery_street: `Rua QA ${run}`, delivery_number: "1", delivery_district: "Centro" },

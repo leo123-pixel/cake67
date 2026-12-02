@@ -77,7 +77,7 @@ describe("buildLinkItems (total)", () => {
     expect(items).toEqual([
       { description: "Bolo de Pote Ninho", quantity: 2, price: 1500 },
       { description: "Cookie", quantity: 1, price: 900 },
-      { description: "Entrega (Juma)", quantity: 1, price: 850 },
+      { description: "Entrega", quantity: 1, price: 850 },
     ]);
     expect(items.reduce((sum, item) => sum + item.quantity * item.price, 0)).toBe(4750);
   });

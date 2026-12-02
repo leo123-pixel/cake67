@@ -80,7 +80,7 @@ export function buildLinkItems(
       ? { description: clip(line.description), quantity: line.qty, price: line.unit_price_cents }
       : { description: clip(`${line.qty}x ${line.description}`), quantity: 1, price: line.total_cents },
   );
-  if (deliveryFeeCents) items.push({ description: "Entrega (Juma)", quantity: 1, price: deliveryFeeCents });
+  if (deliveryFeeCents) items.push({ description: "Entrega", quantity: 1, price: deliveryFeeCents });
 
   const sum = items.reduce((total, item) => total + item.quantity * item.price, 0);
   const valid = items.length > 0 && items.every((item) => Number.isInteger(item.price) && item.price > 0);

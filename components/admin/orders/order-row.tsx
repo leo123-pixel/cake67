@@ -11,7 +11,7 @@ const URGENT_MINUTES = 30;
 export function OrderRow({ order, showStore }: { order: OrderListItem; showStore: boolean }) {
   const left = order.status === "novo" ? minutesLeft(order.expires_at) : null;
   const when = order.scheduled_for ? formatPickup(order.scheduled_for) : "vitrine";
-  const how = order.fulfillment === "entrega" ? "Entrega" : "Retirada";
+  const how = order.fulfillment === "entrega" ? (order.own_delivery ? "Entrega da loja" : "Entrega") : "Retirada";
 
   return (
     <li>
@@ -28,6 +28,7 @@ export function OrderRow({ order, showStore }: { order: OrderListItem; showStore
                 {order.payment_status === "pago" ? "Pago" : PAYMENT_STATUS_LABELS[order.payment_status]}
               </StatusBadge>
             )}
+            {order.checkout_id && <StatusBadge tone="gray">2 partes</StatusBadge>}
             {left !== null && left < URGENT_MINUTES && (
               <StatusBadge tone="red">{left === 0 ? "expirando" : `expira em ${left} min`}</StatusBadge>
             )}

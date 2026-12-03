@@ -90,8 +90,11 @@ export function Hero({ stores, cakesHref }: { stores: Store[]; cakesHref: string
               <defs>
                 <path id="ck-ring" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0" />
               </defs>
-              <text fontFamily="Montserrat,sans-serif" fontSize="9.4" fontWeight="600" letterSpacing="3.1" fill="#5F6340">
-                <textPath href="#ck-ring">FEITO À MÃO · CAMPO GRANDE · CAKE67 · </textPath>
+              {/* next/font renames the family, so it comes from the CSS variable; textLength keeps the ring closed. */}
+              <text style={{ fontFamily: "var(--font-montserrat), sans-serif" }} fontSize="9.4" fontWeight="600" letterSpacing="3.1" fill="#5F6340">
+                <textPath href="#ck-ring" textLength={289} lengthAdjust="spacing">
+                  FEITO À MÃO · CAMPO GRANDE · CAKE67 ·{" "}
+                </textPath>
               </text>
             </svg>
             <span className="ck-mark" />

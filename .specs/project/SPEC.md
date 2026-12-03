@@ -57,7 +57,7 @@ Valores em centavos (`integer`). Datas em `timestamptz`, fuso de exibição `Ame
 - `type`: `vitrine` | `bolo_kg` | `cento` | `kit`
 - `price_cents`: preço unitário (vitrine), preço do cento (cento) ou preço do kit (kit). No `bolo_kg` é o preço por kg
 - `min_qty`, `step_qty`: para `cento`, padrão 25 e 25
-- `lead_time_hours`: antecedência mínima para encomendas (padrão 48)
+- `lead_time_hours`: antecedência mínima para encomendas (padrão 36; era 48 até 2026-12-03)
 - `weights_kg` (numeric[]): pesos oferecidos no bolo, ex. `{1,1.5,2,...,8}`
 - `formats` (text[]): ex. `{Redondo,Retangular,Régua}`
 - `kit_contents` (text): o que vem no kit

@@ -83,7 +83,7 @@ insert into public.products (
 )
 select
   c.id, v.slug, v.name, v.description, 'bolo_kg', v.price_cents, true,
-  v.sort, 48,
+  v.sort, 36,
   array(select w from (select generate_series(1, 8, 0.5) union select 2.3) as s(w) where w >= v.min_kg order by w)::numeric(4, 1)[],
   '{Redondo,Retangular,Régua}'
 from (values

@@ -58,7 +58,7 @@ export function ProductForm({ product, addonIds = [], options }: Props) {
   const savedPrice =
     product && !(product.price_pending && product.price_cents === 0) ? centsToInput(product.price_cents) : "";
   const chosenAddons = list("addon_ids", addonIds);
-  const leadTime = text("lead_time_hours", String(product?.lead_time_hours ?? 48));
+  const leadTime = text("lead_time_hours", String(product?.lead_time_hours ?? 36));
   const visibleAddons = options.addons.filter((addon) => addon.active || chosenAddons.includes(addon.id));
 
   return (

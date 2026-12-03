@@ -78,6 +78,7 @@ export const storeSchema = z.object({
   whatsapp_made_to_order: whatsappField,
   whatsapp_support: whatsappField,
   active: checkbox,
+  accepts_made_to_order: checkbox,
   // Stage 11: origin of the delivery (Juma).
   address_street: limited(120),
   address_number: limited(20),

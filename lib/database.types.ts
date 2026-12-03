@@ -37,6 +37,8 @@ export type Database = {
           delivery_category_name: string | null;
           // stage 12: InfiniteTag of the store's InfinitePay account (key only in env)
           payment_handle: string | null;
+          // takes made-to-order orders (Loja 3 · Jeribá does not)
+          accepts_made_to_order: boolean;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -56,6 +58,7 @@ export type Database = {
           delivery_category_id?: string | null;
           delivery_category_name?: string | null;
           payment_handle?: string | null;
+          accepts_made_to_order?: boolean;
         } & Partial<Timestamps>;
         Update: Partial<Database["public"]["Tables"]["stores"]["Insert"]>;
         Relationships: [];

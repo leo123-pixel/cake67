@@ -37,6 +37,8 @@ export default async function HomePage() {
   );
 
   const cakes = showcase.filter((cake) => cake.weightsKg.length > 0 && cake.formats.length > 0);
+  // Loja 3 (Jeribá) does not take made-to-order orders.
+  const cakeStores = stores.filter((store) => store.accepts_made_to_order);
   // The cake of the month shows up as a tag on the cakes; other highlights keep their cards.
   const otherHighlights = highlights.filter((h) => !(h.slot === "bolo_do_mes" && h.productId));
   // Public contact is the SAC (spec 08, D2).
@@ -74,10 +76,10 @@ export default async function HomePage() {
       <Marquee />
       <HomeHighlights highlights={otherHighlights} />
       <CakesShowcase cakes={cakes} />
-      {cakes.length > 0 && (
+      {cakes.length > 0 && cakeStores.length > 0 && (
         <HomeBuilder
           cakes={cakes}
-          stores={stores.map(({ id, slug, name, address, whatsapp_made_to_order, hours }) => ({
+          stores={cakeStores.map(({ id, slug, name, address, whatsapp_made_to_order, hours }) => ({
             id,
             slug,
             name,

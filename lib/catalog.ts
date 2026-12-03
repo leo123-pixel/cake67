@@ -3,7 +3,7 @@ import { productImageUrl } from "@/lib/images";
 import { createPublicClient } from "@/lib/supabase/public";
 import { piecePriceCents } from "@/lib/weight";
 
-export type Store = Pick<Tables<"stores">, "id" | "slug" | "name" | "address" | "phone" | "whatsapp_made_to_order" | "whatsapp_support" | "hours"
+export type Store = Pick<Tables<"stores">, "id" | "slug" | "name" | "address" | "phone" | "whatsapp_made_to_order" | "whatsapp_support" | "hours" | "accepts_made_to_order"
 >;
 
 export type MenuProduct = {
@@ -90,7 +90,7 @@ export async function listStores(): Promise<Store[]> {
   const supabase = await createPublicClient();
   const { data, error } = await supabase
     .from("stores")
-    .select("id, slug, name, address, phone, whatsapp_made_to_order, whatsapp_support, hours")
+    .select("id, slug, name, address, phone, whatsapp_made_to_order, whatsapp_support, hours, accepts_made_to_order")
     .order("sort");
 
   if (error) throw new Error(`Could not load stores: ${error.message}`);

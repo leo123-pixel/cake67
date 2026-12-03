@@ -8,19 +8,21 @@ import { Cakelovers, StoresSection } from "@/components/site/home/stores-section
 import { JsonLd } from "@/components/site/json-ld";
 import type { AssistantData } from "@/lib/assistant";
 import { listDeliveryMenu, listHomeHighlights, listStores, listVitrineMenu, withoutWeighed } from "@/lib/catalog";
-import { todayInCampoGrande } from "@/lib/datetime";
 import { siteUrl } from "@/lib/env";
 import { describeHours } from "@/lib/store-hours";
+import { getOwnDelivery } from "@/lib/delivery/own";
 import { listCakeShowcase, listMadeToOrder } from "@/lib/storefront";
+import { parseStoredHours } from "@/lib/validators/store";
 import { bakeryJsonLd } from "@/lib/structured-data";
 
 // The approved prototype home (prototipo/index.html) on real data (AD-012).
 export default async function HomePage() {
-  const [stores, highlights, showcase, madeToOrder] = await Promise.all([
+  const [stores, highlights, showcase, madeToOrder, ownDelivery] = await Promise.all([
     listStores(),
     listHomeHighlights(),
     listCakeShowcase(),
     listMadeToOrder(),
+    getOwnDelivery(),
   ]);
   // Weighed whole cakes (stage 10) stay on /cardapio only; the home vitrine
   // and the assistant sell by unit.
@@ -75,14 +77,16 @@ export default async function HomePage() {
       {cakes.length > 0 && (
         <HomeBuilder
           cakes={cakes}
-          stores={stores.map(({ id, slug, name, address, whatsapp_made_to_order }) => ({
+          stores={stores.map(({ id, slug, name, address, whatsapp_made_to_order, hours }) => ({
             id,
             slug,
             name,
             address,
             whatsapp: whatsapp_made_to_order,
+            hours: parseStoredHours(hours),
           }))}
-          today={todayInCampoGrande()}
+          ownDeliveryStoreId={ownDelivery?.storeId ?? null}
+          now={new Date().toISOString()}
           hasBulk={madeToOrder.some((product) => product.type !== "bolo_kg")}
         />
       )}

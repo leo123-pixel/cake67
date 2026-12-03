@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerQuestion, type AssistantData } from "@/lib/assistant";
-import { cakeWhatsappMessage, minCakeDate } from "@/lib/cake-order";
+import { cakeDays, cakeWhatsappMessage } from "@/lib/cake-order";
 import { parseStoredCart } from "@/lib/cart/cart";
 import { describeHours } from "@/lib/store-hours";
 
@@ -96,9 +96,17 @@ describe("answerQuestion", () => {
 });
 
 describe("cake order helpers", () => {
-  it("minimum date honors the lead time", () => {
-    expect(minCakeDate("2026-09-27", 48)).toBe("2026-09-29");
-    expect(minCakeDate("2026-09-30", 72)).toBe("2026-10-03");
+  it("offers only days with a slot after the lead time, in the store hours", () => {
+    const week = { open: "10:30", close: "18:00" };
+    const afonsoPena = { mon: week, tue: week, wed: week, thu: week, fri: week, sat: { open: "10:00", close: "17:30" }, sun: null };
+    const estiva = { ...afonsoPena, fri: { open: "10:00", close: "19:00" } };
+    // Wednesday 17:52 in Campo Grande: Friday 17:52 is after Afonso Pena closes, not Estiva.
+    expect(cakeDays(afonsoPena, "2026-12-02T17:52:00-04:00", 48)[0]).toBe("2026-12-05");
+    expect(cakeDays(estiva, "2026-12-02T17:52:00-04:00", 48)[0]).toBe("2026-12-04");
+    // Wednesday 20:07: Friday is gone everywhere.
+    expect(cakeDays(estiva, "2026-12-02T20:07:00-04:00", 48)[0]).toBe("2026-12-05");
+    // Sunday is closed at Afonso Pena.
+    expect(cakeDays(afonsoPena, "2026-12-02T09:00:00-04:00", 48)).not.toContain("2026-12-06");
   });
 
   it("WhatsApp text for a cake without price", () => {

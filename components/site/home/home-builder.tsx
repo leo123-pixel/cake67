@@ -4,15 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { keepWeight, minimumChargeNote, sizeFor, sizeName, suggestCake, weightChoices, type CakeOption } from "@/lib/cake";
-import { cakeWhatsappMessage, minCakeDate } from "@/lib/cake-order";
+import { cakeDays, cakeWhatsappMessage } from "@/lib/cake-order";
+import { formatWeekdayDate } from "@/lib/datetime";
 import { formatBRL } from "@/lib/money";
 import { flyToCart, PICK_CAKE_EVENT, prefersReducedMotion, scrollToId, showToast } from "@/lib/site-events";
 import type { ShowcaseCake } from "@/lib/storefront";
+import type { StoreHours } from "@/lib/validators/store";
 import { whatsappLink } from "@/lib/whatsapp";
 import { useCart } from "../use-cart";
 
 // whatsapp: the made-to-order number, for cakes still without a price (spec 08, D3).
-export type BuilderStore = { id: string; slug: string; name: string; address: string; whatsapp: string };
+export type BuilderStore = { id: string; slug: string; name: string; address: string; whatsapp: string; hours: StoreHours };
 
 const DELIVERY = "entrega";
 // Up to this many cakes the flavors are chips (prototype); more than that, a list.
@@ -60,9 +62,9 @@ function useTween(target: number) {
   return Math.round(shown);
 }
 
-type Props = { cakes: ShowcaseCake[]; stores: BuilderStore[]; today: string; hasBulk: boolean };
+type Props = { cakes: ShowcaseCake[]; stores: BuilderStore[]; ownDeliveryStoreId: string | null; now: string; hasBulk: boolean };
 
-export function HomeBuilder({ cakes, stores, today, hasBulk }: Props) {
+export function HomeBuilder({ cakes, stores, ownDeliveryStoreId, now: renderedAt, hasBulk }: Props) {
   const { add, setPreferred } = useCart();
   const [cakeId, setCakeId] = useState(cakes[0].id);
   const cake = cakes.find((c) => c.id === cakeId) ?? cakes[0];
@@ -75,8 +77,10 @@ export function HomeBuilder({ cakes, stores, today, hasBulk }: Props) {
   // A store that does not sell the newly picked cake falls back to the first one that does.
   const place =
     chosenPlace === DELIVERY || cakeStores.some((s) => s.slug === chosenPlace) ? chosenPlace : (cakeStores[0]?.slug ?? DELIVERY);
-  const minDate = minCakeDate(today, cake.leadTimeHours);
-  const [date, setDate] = useState(minDate);
+  // Server time on the first render (same HTML), the browser clock after.
+  const [now, setNow] = useState(renderedAt);
+  useEffect(() => setNow(new Date().toISOString()), []);
+  const [date, setDate] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
   const byName = [...cakes].sort((a, b) => flavorName(a).localeCompare(flavorName(b), "pt-BR"));
 
@@ -86,8 +90,11 @@ export function HomeBuilder({ cakes, stores, today, hasBulk }: Props) {
   const price =
     cake.priceCents === null ? null : Math.round(cake.priceCents * weight) + addons.reduce((sum, a) => sum + a.priceCents, 0);
   const shownPrice = useTween(price ?? 0);
-  const pickupDate = date < minDate ? minDate : date;
   const store = cakeStores.find((s) => s.slug === place);
+  // Delivery leaves from the store with the car (stage 14); days follow its hours.
+  const scheduleStore = store ?? stores.find((s) => s.id === ownDeliveryStoreId) ?? stores[0];
+  const days = scheduleStore ? cakeDays(scheduleStore.hours, now, cake.leadTimeHours) : [];
+  const pickupDate = days.includes(date) ? date : (days[0] ?? "");
 
   function chooseCake(id: string) {
     const next = cakes.find((c) => c.id === id);
@@ -318,7 +325,13 @@ export function HomeBuilder({ cakes, stores, today, hasBulk }: Props) {
                 <label className="ck-label" htmlFor="ck-date">
                   Data
                 </label>
-                <input id="ck-date" type="date" className="ck-field" min={minDate} value={pickupDate} onChange={(e) => setDate(e.target.value)} />
+                <select id="ck-date" className="ck-field" value={pickupDate} onChange={(e) => setDate(e.target.value)}>
+                  {days.map((day) => (
+                    <option key={day} value={day}>
+                      {formatWeekdayDate(day)}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
             <p className="ck-small">

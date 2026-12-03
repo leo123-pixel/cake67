@@ -295,6 +295,28 @@ describe.skipIf(!configured)("split checkout (stage 14)", () => {
     expect(await ordersOf(2)).toHaveLength(0);
   });
 
+  it("keeps made-to-order orders out of a store that does not take them", async () => {
+    // The site reads the flag with the anon key.
+    const { data: stores, error: readError } = await anon!.from("stores").select("id, accepts_made_to_order");
+    expect(readError).toBeNull();
+    // Loja 3 (Jeribá) in the project; otherwise one store is unmarked for the test.
+    let target = stores?.find((store) => !store.accepts_made_to_order)?.id;
+    const flipped = target ? null : ids.other;
+    if (flipped) {
+      await service!.from("stores").update({ accepts_made_to_order: false }).eq("id", flipped);
+      target = flipped;
+    }
+    try {
+      // The made-to-order order of the first test, moved to that store (as the panel would).
+      const made = (await ordersOf(1)).find((row) => row.has_made_to_order)!;
+      const { error } = await service!.from("orders").update({ store_id: target }).eq("id", made.id);
+      expect(error).toMatchObject({ code: "CK019" });
+      expect((await ordersOf(1)).find((row) => row.id === made.id)?.store_id).toBe(ids.own);
+    } finally {
+      if (flipped) await service!.from("stores").update({ accepts_made_to_order: true }).eq("id", flipped);
+    }
+  });
+
   it("leaves the fee a combinar beyond the limit, without online payment", async () => {
     const quoteId = await quote(ids.own, fees.max_km + 1.2);
     const { error } = await checkout(3, [

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MAX_VITRINE_QTY, splitCart, type CartLine, type ReadyKind } from "@/lib/cart/cart";
+import { madeToOrderStores, MAX_VITRINE_QTY, splitCart, type CartLine, type ReadyKind } from "@/lib/cart/cart";
 import type { Quote } from "@/app/(site)/actions";
 import { formatBRL } from "@/lib/money";
 import type { CheckoutStore } from "@/lib/storefront";
@@ -220,7 +220,7 @@ export function CartView({ stores }: { stores: CheckoutStore[] }) {
         <CartPart
           kind="encomenda"
           lines={parts.made}
-          stores={stores}
+          stores={madeToOrderStores(stores)}
           storeSlug={cart.madeStoreSlug ?? cart.storeSlug}
           onStore={setMadeStore}
           onQuote={(state) => setStates((s) => ({ ...s, made: state }))}

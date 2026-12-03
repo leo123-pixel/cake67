@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { lookupCep, placeCheckout, type PlacedOrder, type Quote } from "@/app/(site)/actions";
-import { readyFulfillment, splitCart, toOrderItems, type CartLine } from "@/lib/cart/cart";
+import { madeToOrderStores, readyFulfillment, splitCart, toOrderItems, type CartLine } from "@/lib/cart/cart";
 import { formatWeekdayDate } from "@/lib/datetime";
 import { formatBRL } from "@/lib/money";
 import { buildSlots } from "@/lib/schedule";
@@ -146,8 +146,10 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
   const ownStore = stores.find((s) => s.id === ownDeliveryStoreId) ?? null;
   // Without a store for the own delivery, made-to-order is pickup only.
   const madeFulfillment = ownStore ? (chosenMade ?? cart.preferred?.fulfillment ?? "retirada") : "retirada";
+  // Loja 3 (Jeribá) does not take made-to-order orders.
+  const madeStores = madeToOrderStores(stores);
   const madeStore =
-    madeFulfillment === "entrega" && ownStore ? ownStore : resolveStore(stores, cart.madeStoreSlug ?? cart.storeSlug);
+    madeFulfillment === "entrega" && ownStore ? ownStore : resolveStore(madeStores, cart.madeStoreSlug ?? cart.storeSlug);
   const readyDelivery = ready?.kind === "delivery";
   const madeDelivery = made !== null && madeFulfillment === "entrega";
 
@@ -394,7 +396,7 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
                     className="accent-olive"
                   />
                   {value === "retirada"
-                    ? `Retirar na loja (${resolveStore(stores, cart.madeStoreSlug ?? cart.storeSlug)?.name ?? madeStore.name})`
+                    ? `Retirar na loja (${resolveStore(madeStores, cart.madeStoreSlug ?? cart.storeSlug)?.name ?? madeStore.name})`
                     : "Quero entrega"}
                 </label>
               ))}

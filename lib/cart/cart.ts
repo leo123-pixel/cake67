@@ -182,3 +182,11 @@ export function parseStoredCart(raw: string | null): Cart {
     return EMPTY_CART;
   }
 }
+
+// Stores offered for the made-to-order part (cart and checkout). With none
+// marked, every store stays listed so the cart still renders; the database
+// refuses the order (CK019).
+export function madeToOrderStores<T extends { madeToOrder: boolean }>(stores: T[]): T[] {
+  const taking = stores.filter((store) => store.madeToOrder);
+  return taking.length > 0 ? taking : stores;
+}

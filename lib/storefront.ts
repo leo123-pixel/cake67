@@ -15,6 +15,8 @@ export type CheckoutStore = {
   hours: StoreHours;
   // Stage 12: the store takes InfinitePay payments (account + key on the server).
   onlinePayment: boolean;
+  // Takes made-to-order orders (Loja 3 · Jeribá sells only vitrine and delivery).
+  madeToOrder: boolean;
 };
 
 // `ready` says whether a store's InfinitePay account has its key on the server
@@ -24,11 +26,12 @@ export async function listCheckoutStores(ready: (handle: string | null) => boole
   const supabase = await createPublicClient();
   const { data, error } = await supabase
     .from("stores")
-    .select("id, slug, name, address, hours, payment_handle")
+    .select("id, slug, name, address, hours, payment_handle, accepts_made_to_order")
     .order("sort");
   if (error) throw new Error(`Could not load stores: ${error.message}`);
-  return data.map(({ payment_handle, ...store }) => ({
+  return data.map(({ payment_handle, accepts_made_to_order, ...store }) => ({
     ...store,
+    madeToOrder: accepts_made_to_order,
     hours: parseStoredHours(store.hours),
     onlinePayment: ready(payment_handle),
   }));

@@ -76,6 +76,15 @@ export function StoreForm({ store, categories, hasCredentials, payment }: Props)
           />
           Loja ativa (aparece no site)
         </label>
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="accepts_made_to_order"
+            defaultChecked={echoed ? echoed.accepts_made_to_order === "on" : (store?.accepts_made_to_order ?? true)}
+            className="size-5 accent-olive"
+          />
+          Aceita encomendas (bolos, centos e kits). Desmarcada, a loja vende só vitrine e delivery.
+        </label>
       </fieldset>
 
       <DeliverySection store={store} categories={categories} hasCredentials={hasCredentials} text={text} errors={errors} />

@@ -5,6 +5,7 @@ import {
   addLine,
   EMPTY_CART,
   linePart,
+  madeToOrderStores,
   mixesChannels,
   parseStoredCart,
   readyFulfillment,
@@ -30,6 +31,16 @@ describe("cart parts (stage 14)", () => {
     expect(linePart(vitrine.lines[0])).toBe("vitrine");
     expect(linePart(cake.lines[0])).toBe("encomenda");
     expect(linePart({ type: "vitrine_kg" })).toBe("vitrine");
+  });
+
+  it("offers only the stores that take made-to-order orders", () => {
+    const stores = [
+      { slug: "estiva", madeToOrder: true },
+      { slug: "cake67-jeriba", madeToOrder: false },
+    ];
+    expect(madeToOrderStores(stores).map((s) => s.slug)).toEqual(["estiva"]);
+    // None marked: the cart still lists them and the database refuses (CK019).
+    expect(madeToOrderStores([{ slug: "x", madeToOrder: false }])).toHaveLength(1);
   });
 
   it("keeps the store picked with a cake on the made-to-order part", () => {

@@ -240,6 +240,8 @@ export async function placeCheckout(parts: CheckoutParts, form: Record<string, s
               ],
             },
           };
+    case "CK019":
+      return { ok: false, message: "Esta loja não faz encomendas. Escolha outra loja para a encomenda no carrinho." };
     case "CK018":
       return { ok: false, message: "A entrega de encomendas mudou de loja. Atualize a página e confira." };
     case "CK016":

@@ -44,10 +44,10 @@ export function Hero({ stores, cakesHref }: { stores: Store[]; cakesHref: string
               Encomendar um bolo
             </a>
             <a className="ck-btn ck-btn-line" href="#delivery">
-              Pedir delivery
+              Delivery
             </a>
             <a className="ck-btn ck-btn-line" href="#vitrine">
-              Ver a vitrine de hoje
+              Vitrine
             </a>
           </div>
           <div className="ck-meta">

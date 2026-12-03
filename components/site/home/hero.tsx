@@ -1,21 +1,18 @@
 import Image from "next/image";
 import type { Store } from "@/lib/catalog";
+import { pickupPlaces } from "@/lib/store-address";
 import { Parallax } from "./parallax";
 
-// Brand facts given by the client for the prototype (AD-012 keeps them).
+// Brand fact given by the client for the prototype (AD-012 keeps it).
 const BRAND_YEARS = "15 anos";
-const INSTAGRAM_FOLLOWERS = "89,7 mil";
+// The follower count changed every day, so the hero links the profile instead.
+const INSTAGRAM_HANDLE = "cake67cg";
 
 const FLOATS = [
   { className: "ck-f1", src: "/home/croissant-ninho.webp", depth: 18, width: 440, height: 439 },
   { className: "ck-f2", src: "/home/brigadeiro.webp", depth: -14, width: 440, height: 432 },
   { className: "ck-f3", src: "/home/coxinha-pistache.webp", depth: 22, width: 440, height: 414 },
 ];
-
-// "Rua Estiva, 200" -> "Rua Estiva"; "Av. Afonso Pena, 2716" -> "Afonso Pena".
-function street(address: string) {
-  return address.split(",")[0].replace(/^Av(enida)?\.?\s+/i, "");
-}
 
 export function Intro() {
   return (
@@ -29,8 +26,6 @@ export function Intro() {
 }
 
 export function Hero({ stores, cakesHref }: { stores: Store[]; cakesHref: string }) {
-  const places = stores.map((store) => street(store.address));
-
   return (
     <section className="ck-hero">
       <div className="ck-wrap">
@@ -42,12 +37,15 @@ export function Hero({ stores, cakesHref }: { stores: Store[]; cakesHref: string
             Bolos, fatias e docinhos <em>feitos pra celebrar.</em>
           </h1>
           <p className="ck-lead">
-            Monte sua encomenda, veja o que tem na vitrine de cada loja e envie o pedido pelo WhatsApp, onde a loja combina
-            o pagamento com você.{places.length > 0 && ` Retire na ${places.join(" ou na ")}.`}
+            Encomende seu bolo com antecedência, peça o delivery para receber em casa ou passe na loja para levar o que
+            está na vitrine.{stores.length > 0 && ` Retirada ${pickupPlaces(stores.map((store) => store.address))}.`}
           </p>
           <div className="ck-ctas">
             <a className="ck-btn ck-btn-peach" href={cakesHref}>
               Encomendar um bolo
+            </a>
+            <a className="ck-btn ck-btn-line" href="#delivery">
+              Pedir delivery
             </a>
             <a className="ck-btn ck-btn-line" href="#vitrine">
               Ver a vitrine de hoje
@@ -63,9 +61,9 @@ export function Hero({ stores, cakesHref }: { stores: Store[]; cakesHref: string
             <span>
               <b>{BRAND_YEARS}</b> de marca
             </span>
-            <span>
-              <b>{INSTAGRAM_FOLLOWERS}</b> no Instagram
-            </span>
+            <a href={`https://www.instagram.com/${INSTAGRAM_HANDLE}/`} target="_blank" rel="noopener noreferrer">
+              <b>@{INSTAGRAM_HANDLE}</b> no Instagram
+            </a>
           </div>
         </div>
         <div className="ck-stage" id="ck-stage">

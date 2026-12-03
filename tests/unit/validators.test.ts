@@ -63,6 +63,14 @@ describe("productSchema", () => {
     });
     const row = toProductRow(input);
     expect(row).toMatchObject({ weights_kg: [1, 1.5], formats: ["Redondo", "Retangular"], lead_time_hours: 48, min_qty: null });
+    expect(row.featured).toBe(false);
+  });
+
+  it("marks a cake as Especial only when the box is checked, and never other types", () => {
+    const cake = { ...base, type: "bolo_kg", weights_kg: ["1"], formats: "Redondo", lead_time_hours: "36" };
+    expect(toProductRow(productSchema.parse({ ...cake, featured: "on" })).featured).toBe(true);
+    expect(toProductRow(productSchema.parse(cake)).featured).toBe(false);
+    expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", featured: "on" })).featured).toBe(false);
   });
 
   it("requires min and step for cento", () => {

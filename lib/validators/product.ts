@@ -38,6 +38,8 @@ const boloKg = z.object({
     .pipe(z.array(z.string()).min(1, "Informe pelo menos um formato")),
   lead_time_hours: leadTime,
   addon_ids: z.array(z.uuid()).default([]),
+  // "Especial" tag on the home, listed first among the cakes.
+  featured: checkbox,
 });
 
 const cento = z.object({
@@ -83,6 +85,7 @@ export function toProductRow(input: ProductInput): ProductRow {
     price_pending: input.price_pending,
     active: input.active,
     store_ids: input.store_ids,
+    featured: false,
     weights_kg: [],
     formats: [],
     min_qty: null,
@@ -92,7 +95,13 @@ export function toProductRow(input: ProductInput): ProductRow {
 
   switch (input.type) {
     case "bolo_kg":
-      return { ...row, weights_kg: input.weights_kg, formats: input.formats, lead_time_hours: input.lead_time_hours };
+      return {
+        ...row,
+        weights_kg: input.weights_kg,
+        formats: input.formats,
+        lead_time_hours: input.lead_time_hours,
+        featured: input.featured,
+      };
     case "cento":
       return { ...row, min_qty: input.min_qty, step_qty: input.step_qty, lead_time_hours: input.lead_time_hours };
     case "kit":

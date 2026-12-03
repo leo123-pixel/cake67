@@ -181,6 +181,15 @@ export function ProductForm({ product, addonIds = [], options }: Props) {
               </div>
             </div>
           )}
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="featured"
+              defaultChecked={checked("featured", product?.featured ?? false)}
+              className="size-5 accent-olive"
+            />
+            Especial (etiqueta &quot;Especial&quot; na home e aparece antes dos outros bolos)
+          </label>
         </fieldset>
       )}
 

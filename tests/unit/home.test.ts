@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { answerQuestion, type AssistantData } from "@/lib/assistant";
 import { cakeDays, cakeWhatsappMessage } from "@/lib/cake-order";
 import { parseStoredCart } from "@/lib/cart/cart";
-import { pickupPlaces, streetName } from "@/lib/store-address";
 import { describeHours } from "@/lib/store-hours";
 
 describe("describeHours", () => {
@@ -130,21 +129,5 @@ describe("cake order helpers", () => {
     expect(parseStoredCart(raw({ fulfillment: "entrega", day: "2026-10-02" })).preferred).toEqual({ fulfillment: "entrega", day: "2026-10-02" });
     expect(parseStoredCart(raw({ fulfillment: "drone", day: "2026-10-02" })).preferred).toBeUndefined();
     expect(parseStoredCart(raw({ fulfillment: "retirada", day: "amanhã" })).preferred).toBeUndefined();
-  });
-});
-
-describe("pickupPlaces", () => {
-  it("keeps only the street, with or without a comma before the number", () => {
-    expect(streetName("Rua Estiva, 200")).toBe("Rua Estiva");
-    expect(streetName("Avenida Afonso Pena, 2716")).toBe("Afonso Pena");
-    expect(streetName("Rua Jeribá nº 454")).toBe("Rua Jeribá");
-    expect(streetName("Rua Jeribá n° 454 - Chácara Cachoeira")).toBe("Rua Jeribá");
-  });
-
-  it("lists the stores like running text", () => {
-    expect(pickupPlaces(["Rua Estiva, 200", "Av. Afonso Pena, 2716", "Rua Jeribá nº 454"])).toBe(
-      "na Rua Estiva, na Afonso Pena ou na Rua Jeribá",
-    );
-    expect(pickupPlaces(["Rua Estiva, 200"])).toBe("na Rua Estiva");
   });
 });

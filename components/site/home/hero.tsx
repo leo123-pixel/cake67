@@ -1,6 +1,5 @@
 import Image from "next/image";
 import type { Store } from "@/lib/catalog";
-import { pickupPlaces } from "@/lib/store-address";
 import { Parallax } from "./parallax";
 
 // Brand fact given by the client for the prototype (AD-012 keeps it).
@@ -37,8 +36,8 @@ export function Hero({ stores, cakesHref }: { stores: Store[]; cakesHref: string
             Bolos, fatias e docinhos <em>feitos pra celebrar.</em>
           </h1>
           <p className="ck-lead">
-            Encomende seu bolo com antecedência, peça o delivery para receber em casa ou passe na loja para levar o que
-            está na vitrine.{stores.length > 0 && ` Retirada ${pickupPlaces(stores.map((store) => store.address))}.`}
+            Escolha o bolo da sua próxima comemoração ou adoce o dia com uma fatia e seus docinhos favoritos. Encomende com
+            antecedência, peça pelo delivery ou passe na loja para escolher direto da vitrine.
           </p>
           <div className="ck-ctas">
             <a className="ck-btn ck-btn-peach" href={cakesHref}>

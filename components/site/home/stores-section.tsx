@@ -62,8 +62,11 @@ const PERKS = [
   "Entre na comunidade Cakelovers no WhatsApp",
 ];
 
-// Loyalty program is not in the system yet: joining goes to WhatsApp (AD-012).
-export function Cakelovers({ whatsapp }: { whatsapp: string | null }) {
+// Loyalty program is not in the system yet: joining opens the Cakelovers
+// community group on WhatsApp (AD-028).
+const COMMUNITY_URL = "https://chat.whatsapp.com/CSvXmPqHnVq52oQGgjckcC";
+
+export function Cakelovers() {
   return (
     <section className="ck-sec ck-love" id="cakelovers">
       <div className="ck-wrap">
@@ -78,16 +81,9 @@ export function Cakelovers({ whatsapp }: { whatsapp: string | null }) {
               </li>
             ))}
           </ul>
-          {whatsapp && (
-            <a
-              className="ck-btn ck-btn-olive ck-join"
-              href={`https://wa.me/${whatsapp}?text=${encodeURIComponent("Olá, Cake 67! Quero participar do Cakelovers.")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Quero participar
-            </a>
-          )}
+          <a className="ck-btn ck-btn-olive ck-join" href={COMMUNITY_URL} target="_blank" rel="noopener noreferrer">
+            Quero participar
+          </a>
         </div>
         <Image
           className="ck-cardimg ck-rv"

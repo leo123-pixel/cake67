@@ -99,7 +99,7 @@ export default async function HomePage() {
         menus={deliveryMenus}
       />
       <StoresSection stores={stores} />
-      <Cakelovers whatsapp={supportWhatsapp} />
+      <Cakelovers />
       <Assistant data={assistantData} whatsapp={supportWhatsapp} />
     </>
   );

@@ -1,11 +1,12 @@
 // Home cake builder helpers (stage 07). The database checks the real schedule.
+import { buildSlots } from "@/lib/schedule";
+import type { StoreHours } from "@/lib/validators/store";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// First day that can meet the lead time ("YYYY-MM-DD", Campo Grande dates).
-export function minCakeDate(today: string, leadTimeHours: number): string {
-  const days = Math.ceil(leadTimeHours / 24);
-  return new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+// Days the store can hand over a cake ordered now: the same slots the checkout
+// offers (lead time counted from now, inside the store hours).
+export function cakeDays(hours: StoreHours, nowIso: string, leadTimeHours: number, days = 14): string[] {
+  const earliest = new Date(Date.parse(nowIso) + leadTimeHours * 60 * 60 * 1000).toISOString();
+  return buildSlots(hours, earliest, days).map((day) => day.date);
 }
 
 export type CakeRequest = {

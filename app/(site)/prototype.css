@@ -319,3 +319,23 @@ html {
   .ck-arch img, .ck-float, .ck-seal svg, .ck-marquee .ck-track, .ck-rv, .ck-cart.ck-bump, .ck-chat, .ck-m { animation: none !important; }
   .ck-btn, .ck-cake .ck-ph img, .ck-item .ck-ph img, .ck-love .ck-cardimg, .ck-toast { transition: none !important; }
 }
+
+/* Cake size drawings (catalog "Escolha o tamanho do seu bolo") */
+.ck-sizes { display: flex; gap: 6px; margin-top: 16px; }
+.ck-size { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: start; gap: 1px; padding: 8px 4px 10px; border: 1px solid transparent; border-radius: 14px; background: none; color: var(--color-cocoa); font: inherit; text-align: center; }
+button.ck-size { cursor: pointer; min-height: 44px; transition: border-color .2s, background-color .2s; }
+button.ck-size:hover { border-color: #E8DCCE; }
+.ck-size[aria-pressed=true], .ck-size[data-active] { border-color: var(--color-olive); background: color-mix(in srgb, var(--color-peach-light) 55%, transparent); }
+.ck-size b { font-family: var(--ck-display); font-weight: 400; font-size: 1.05rem; line-height: 1.1; }
+.ck-size span { font-size: .68rem; line-height: 1.3; color: var(--color-cocoa-soft); }
+.ck-size .ck-sizes-p { color: var(--color-cocoa); font-variant-numeric: tabular-nums; }
+.ck-art { width: 100%; max-width: 120px; height: auto; overflow: visible; }
+.ck-art-line { fill: none; stroke: var(--color-cocoa); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.ck-art-plate, .ck-art-body, .ck-art-side, .ck-art-top { stroke: var(--color-cocoa); stroke-width: 1.3; stroke-linejoin: round; }
+.ck-art-plate { fill: var(--color-peach-light); }
+.ck-art-body { fill: var(--color-linen); }
+.ck-art-side { fill: #F3E7DA; }
+.ck-art-top { fill: #fff; }
+.ck-size[aria-pressed=true] .ck-art-body, .ck-size[data-active] .ck-art-body { fill: var(--color-peach-light); }
+.ck-size[aria-pressed=true] .ck-art-plate, .ck-size[data-active] .ck-art-plate { fill: var(--color-peach); }
+@media (max-width: 420px) { .ck-sizes { gap: 2px; } .ck-size { padding-inline: 2px; } .ck-size b { font-size: .95rem; } .ck-size span { font-size: .62rem; } }

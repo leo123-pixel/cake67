@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keepWeight, minimumChargeNote, sizeFor, sizeName, suggestCake, weightChoices } from "@/lib/cake";
+import { CAKE_SIZES, keepWeight, MAX_GUESTS, minimumChargeNote, peopleFor, sizeFor, sizeName, suggestCake, weightChoices } from "@/lib/cake";
 import { addLine, countItems, EMPTY_CART, lineKey, parseStoredCart, rememberedStore, removeLine, setQty, toOrderItems } from "@/lib/cart/cart";
 import { formatPickup } from "@/lib/datetime";
 import { buildSlots } from "@/lib/schedule";
@@ -29,22 +29,31 @@ describe("suggestCake", () => {
   const weights = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8];
   const formats = ["Redondo", "Retangular", "Régua"];
 
-  const pick = (guests: number, w = weights, f = formats) =>
-    suggestCake(guests, w, f)?.options.map((o) => `${sizeName(o.size)} ${o.weightKg}`);
+  const pick = (guests: number, w = weights, f = formats) => {
+    const suggestion = suggestCake(guests, w, f);
+    return suggestion?.fits ? suggestion.options.map((o) => `${sizeName(o.size)} ${o.weightKg}`) : suggestion;
+  };
 
   it.each([
     [8, ["Redondo Mini 1"]],
-    [10, ["Redondo Mini 1"]],
-    [12, ["Redondo P 1.5", "Régua 2.5"]],
-    [18, ["Redondo M 2"]],
-    [24, ["Redondo G 2.5"]],
+    [13, ["Redondo Mini 1"]],
+    [14, ["Redondo P 1.5"]],
+    [17, ["Redondo M 2"]],
+    [24, ["Régua 2.5"]],
+    [26, ["Redondo G 2.5"]],
     [30, ["Redondo GG 3.5"]],
     [40, ["Retangular P 4"]],
     [50, ["Retangular M 5.5"]],
-    [70, ["Retangular G 7.5"]],
-    [200, ["Retangular G 7.5"]],
+    [80, ["Retangular G 7.5"]],
   ])("%i guests -> %j", (guests, expected) => {
     expect(pick(guests)).toEqual(expected);
+  });
+
+  it("sends past the biggest cake to the store instead of promising it", () => {
+    expect(MAX_GUESTS).toBe(80);
+    expect(suggestCake(81, weights, formats)).toEqual({ fits: false, maxPeople: 80 });
+    expect(suggestCake(120, weights, formats)).toEqual({ fits: false, maxPeople: 80 });
+    expect(suggestCake(40, weights, ["Redondo"])).toEqual({ fits: false, maxPeople: 37 });
   });
 
   it("charges the smallest offered weight inside the size's range", () => {
@@ -65,6 +74,21 @@ describe("suggestCake", () => {
 });
 
 describe("cake sizes", () => {
+  it("serves 100 g to 150 g per person of the catalog weight", () => {
+    const people = Object.fromEntries(CAKE_SIZES.map((size) => [sizeName(size), peopleFor(size)]));
+    expect(people).toEqual({
+      "Redondo Mini": { min: 8, max: 13 },
+      "Redondo P": { min: 10, max: 16 },
+      "Redondo M": { min: 14, max: 22 },
+      "Redondo G": { min: 17, max: 26 },
+      "Redondo GG": { min: 24, max: 37 },
+      Régua: { min: 16, max: 25 },
+      "Retangular P": { min: 30, max: 45 },
+      "Retangular M": { min: 40, max: 60 },
+      "Retangular G": { min: 53, max: 80 },
+    });
+  });
+
   it("offers one weight per menu size and every weight for unknown formats", () => {
     expect(weightChoices("Redondo", [1, 1.5, 2, 2.5, 3, 3.5, 4])).toEqual([1, 1.5, 2, 2.5, 3.5]);
     expect(weightChoices("Coração", [1, 2])).toEqual([1, 2]);

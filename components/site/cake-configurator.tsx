@@ -3,9 +3,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { keepWeight, minimumChargeNote, sizeFor, sizeName, suggestCake, weightChoices } from "@/lib/cake";
+import {
+  formatOptions,
+  GRAMS_PER_PERSON,
+  keepWeight,
+  MAX_GUESTS,
+  minimumChargeNote,
+  peopleText,
+  sizeFor,
+  sizeName,
+  suggestCake,
+  weightChoices,
+} from "@/lib/cake";
 import { formatBRL } from "@/lib/money";
 import type { MadeToOrderProduct } from "@/lib/storefront";
+import { CakeSizePicker } from "./cake-size-art";
 import { useCart } from "./use-cart";
 
 const MAX_MESSAGE = 60;
@@ -124,16 +136,22 @@ export function CakeConfigurator({ cakes }: { cakes: MadeToOrderProduct[] }) {
             id="guests"
             type="range"
             min={5}
-            max={120}
+            max={MAX_GUESTS}
             step={1}
             value={guests}
             onChange={(e) => setGuests(Number(e.target.value))}
             className="w-full accent-olive"
           />
-          {suggestion?.options.map((o) => (
+          {suggestion?.fits === false && (
+            <p className="text-sm">
+              Este sabor serve até {suggestion.maxPeople} pessoas no maior tamanho. Para mais gente, fale com a loja.
+            </p>
+          )}
+          {suggestion?.fits &&
+            suggestion.options.map((o) => (
             <div key={sizeName(o.size)} className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <p>
-                Sugestão: <strong>{sizeName(o.size)}</strong> ({o.size.measure}), serve até {o.size.serves} fatias.{" "}
+                Sugestão: <strong>{sizeName(o.size)}</strong> ({o.size.measure}), {peopleText(o.size)}.{" "}
                 {minimumChargeNote(o.size, o.weightKg)}
               </p>
               <button
@@ -149,6 +167,10 @@ export function CakeConfigurator({ cakes }: { cakes: MadeToOrderProduct[] }) {
               </button>
             </div>
           ))}
+          <p className="text-xs text-cocoa-soft">
+            Contamos de {GRAMS_PER_PERSON.min} a {GRAMS_PER_PERSON.max} g de bolo por pessoa. Para mais de {MAX_GUESTS} pessoas,
+            fale com a loja.
+          </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -190,9 +212,20 @@ export function CakeConfigurator({ cakes }: { cakes: MadeToOrderProduct[] }) {
           </label>
           <p className="text-sm text-cocoa-soft sm:col-span-2">
             {size
-              ? `${sizeName(size)} (${size.measure}), serve até ${size.serves} fatias. ${minimumChargeNote(size, weight)}`
+              ? `${sizeName(size)} (${size.measure}), ${peopleText(size)}. ${minimumChargeNote(size, weight)}`
               : "O valor final depende da pesagem; se passar do peso escolhido, a diferença é cobrada na retirada."}
           </p>
+          <div className="sm:col-span-2">
+            <CakeSizePicker
+              label="Tamanho"
+              options={formatOptions(format, cake.weightsKg)}
+              active={size}
+              onPick={(o) => {
+                setWeight(o.weightKg);
+                setAdded(false);
+              }}
+            />
+          </div>
         </div>
 
         {cake.addons.length > 0 && (

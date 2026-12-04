@@ -1,6 +1,6 @@
 // Home assistant (AD-012): rule-based answers built only from database data.
 // It never invents a price, a deadline or availability; unknown → WhatsApp.
-import { GRAMS_PER_PERSON, rangeText, sizeName, suggestCake } from "@/lib/cake";
+import { GRAMS_PER_PERSON, kgText, sizeName, suggestCake } from "@/lib/cake";
 import { formatBRL } from "@/lib/money";
 
 export type AssistantData = {
@@ -49,10 +49,10 @@ function guestsAnswer(data: AssistantData, question: string): AssistantAnswer {
       action,
     };
   }
-  const sizes = suggestion.options.map((o) => `${sizeName(o.size)} (${rangeText(o.size)})`).join(" ou ");
+  const sizes = suggestion.options.map((o) => `${sizeName(o.size)} (${kgText(o.weightKg)} kg)`).join(" ou ");
   const { min, max } = suggestion.people;
   return {
-    text: `Para ${guests} pessoas sugiro ${sizes}: serve de ${min} a ${max} pessoas, com ${GRAMS_PER_PERSON.min} a ${GRAMS_PER_PERSON.max} g por pessoa. Cobramos o peso mínimo e, se passar na pesagem, a diferença é paga na retirada.`,
+    text: `Para ${guests} pessoas sugiro ${sizes}: serve de ${min} a ${max} pessoas, com ${GRAMS_PER_PERSON.min} a ${GRAMS_PER_PERSON.max} g por pessoa. O bolo pode variar até 10% e, se passar na pesagem, a diferença é paga na retirada.`,
     action,
   };
 }

@@ -8,6 +8,7 @@ import { MoneyInput } from "@/components/admin/money-input";
 import { SubmitButton } from "@/components/admin/submit-button";
 import type { Enums, Tables } from "@/lib/database.types";
 import type { ProductFormOptions } from "@/lib/admin/products";
+import { CAKE_SIZES, CATALOG_WEIGHTS, sizeName } from "@/lib/cake";
 import { centsToInput } from "@/lib/money";
 
 type ProductType = Enums<"product_type">;
@@ -28,8 +29,12 @@ const PRICE_LABELS: Record<ProductType, string> = {
   kit: "Preço do kit",
 };
 
-// Half-kilo steps plus 2.3 kg, the lightest Régua in the menu.
-const WEIGHT_OPTIONS = [...Array.from({ length: 15 }, (_, i) => 1 + i * 0.5), 2.3].sort((a, b) => a - b).map(String);
+// The catalog weights (one per menu size) are what a new cake offers.
+const CATALOG_OPTIONS = CATALOG_WEIGHTS.map(String);
+
+function sizesAt(weight: string) {
+  return CAKE_SIZES.filter((size) => String(size.refKg) === weight).map(sizeName).join(", ");
+}
 const DEFAULT_FORMATS = "Redondo, Retangular, Régua";
 
 type Props = {
@@ -53,7 +58,9 @@ export function ProductForm({ product, addonIds = [], options }: Props) {
   );
 
   const storeIds = list("store_ids", product?.store_ids ?? []);
-  const weights = list("weights_kg", product?.weights_kg.length ? product.weights_kg.map(String) : WEIGHT_OPTIONS);
+  const weights = list("weights_kg", product?.weights_kg.length ? product.weights_kg.map(String) : CATALOG_OPTIONS);
+  // Weights outside the catalog that the cake still offers stay listed so saving keeps them.
+  const weightOptions = [...new Set([...CATALOG_WEIGHTS, ...(product?.weights_kg ?? []).map(Number)])].sort((a, b) => a - b).map(String);
   // A pending price saved as 0 shows an empty field instead of "0,00".
   const savedPrice =
     product && !(product.price_pending && product.price_cents === 0) ? centsToInput(product.price_cents) : "";
@@ -150,10 +157,11 @@ export function ProductForm({ product, addonIds = [], options }: Props) {
           <div className="space-y-2">
             <p className="text-sm font-medium">Pesos oferecidos</p>
             <div className="flex flex-wrap gap-2">
-              {WEIGHT_OPTIONS.map((weight) => (
+              {weightOptions.map((weight) => (
                 <label key={weight} className="flex min-h-11 items-center gap-2 rounded-full border border-cocoa/15 bg-white px-3 text-sm has-checked:border-olive has-checked:bg-olive/10">
                   <input type="checkbox" name="weights_kg" value={weight} defaultChecked={weights.includes(weight)} className="accent-olive" />
                   {weight.replace(".", ",")} kg
+                  {sizesAt(weight) && <span className="text-cocoa-soft">· {sizesAt(weight)}</span>}
                 </label>
               ))}
             </div>

@@ -1,10 +1,8 @@
-// Cake sizes from the bakery's menu (SPEC §7). Each size has a weight range;
-// the order is charged at the smallest offered weight inside the range and
-// any extra found on the scale is paid at pickup.
-//
-// refKg is the weight in the 2026 catalog ("Escolha o tamanho do seu bolo",
-// up to 10% more or less). It only feeds how many people a size serves; the
-// charge still follows minKg/maxKg until the bakery confirms otherwise.
+// Cake sizes from the bakery's menu (SPEC §7). refKg is the weight in the
+// 2026 catalog ("Escolha o tamanho do seu bolo", up to 10% more or less): the
+// order is charged at it and any extra found on the scale is paid at pickup.
+// It also gives how many people a size serves. minKg/maxKg only map a weight
+// a cake still offers outside the catalog (and older orders) to its size.
 // widthCm (diameter or longest side) scales the size drawing.
 
 export type CakeSize = {
@@ -28,6 +26,9 @@ export const CAKE_SIZES: CakeSize[] = [
   { format: "Retangular", size: "M", measure: "26×35 cm", minKg: 5.5, maxKg: 6.5, refKg: 6, widthCm: 35 },
   { format: "Retangular", size: "G", measure: "26×37 cm", minKg: 7.5, maxKg: 8, refKg: 8, widthCm: 37 },
 ];
+
+// Weights of the catalog sizes, lightest first: what the panel offers for a cake.
+export const CATALOG_WEIGHTS = [...new Set(CAKE_SIZES.map((size) => size.refKg))].sort((a, b) => a - b);
 
 // The catalog's suggestion: 100 g to 150 g of cake per person.
 export const GRAMS_PER_PERSON = { min: 100, max: 150 };
@@ -66,11 +67,10 @@ export function sizeName(size: CakeSize) {
   return size.size ? `${size.format} ${size.size}` : size.format;
 }
 
-export function rangeText(size: CakeSize) {
-  return `${kgText(size.minKg)} a ${kgText(size.maxKg)} kg`;
-}
-
+// The catalog weight when the cake offers it; otherwise the lightest offered
+// weight inside the size's range (the Régua's 2.5 kg also falls in Redondo G).
 function chargedWeight(size: CakeSize, weights: number[]): number | null {
+  if (weights.includes(size.refKg)) return size.refKg;
   const inRange = weights.filter((w) => w >= size.minKg && w <= size.maxKg);
   return inRange.length ? Math.min(...inRange) : null;
 }
@@ -117,6 +117,6 @@ export function suggestCake(guests: number, weights: number[], formats: string[]
   return { fits: true, options: chosen, people: peopleFor(chosen[0].size) };
 }
 
-export function minimumChargeNote(size: CakeSize, weightKg: number) {
-  return `Pesa de ${rangeText(size)}: cobramos o peso mínimo (${kgText(weightKg)} kg) e, se na pesagem passar disso, a diferença é cobrada na retirada.`;
+export function chargeNote(weightKg: number) {
+  return `Cobramos ${kgText(weightKg)} kg no pedido. O bolo pode variar até 10% e, se na pesagem passar disso, a diferença é cobrada na retirada.`;
 }

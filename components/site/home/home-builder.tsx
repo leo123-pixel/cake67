@@ -3,7 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { keepWeight, minimumChargeNote, sizeFor, sizeName, suggestCake, weightChoices, type CakeOption } from "@/lib/cake";
+import {
+  formatOptions,
+  GRAMS_PER_PERSON,
+  keepWeight,
+  MAX_GUESTS,
+  minimumChargeNote,
+  peopleText,
+  sizeFor,
+  sizeName,
+  suggestCake,
+  weightChoices,
+  type CakeOption,
+} from "@/lib/cake";
 import { cakeDays, cakeWhatsappMessage } from "@/lib/cake-order";
 import { formatWeekdayDate } from "@/lib/datetime";
 import { formatBRL } from "@/lib/money";
@@ -11,6 +23,7 @@ import { flyToCart, PICK_CAKE_EVENT, prefersReducedMotion, scrollToId, showToast
 import type { ShowcaseCake } from "@/lib/storefront";
 import type { StoreHours } from "@/lib/validators/store";
 import { whatsappLink } from "@/lib/whatsapp";
+import { CakeSizePicker } from "../cake-size-art";
 import { useCart } from "../use-cart";
 
 // whatsapp: the made-to-order number, for cakes still without a price (spec 08, D3).
@@ -85,6 +98,7 @@ export function HomeBuilder({ cakes, stores, ownDeliveryStoreId, now: renderedAt
   const byName = [...cakes].sort((a, b) => flavorName(a).localeCompare(flavorName(b), "pt-BR"));
 
   const suggestion = suggestCake(guests, cake.weightsKg, cake.formats);
+  const suggested = suggestion?.fits ? suggestion.options : [];
   const size = sizeFor(format, weight);
   const addons = cake.addons.filter((a) => addonIds.includes(a.id));
   const price =
@@ -179,38 +193,54 @@ export function HomeBuilder({ cakes, stores, ownDeliveryStoreId, now: renderedAt
               Número de convidados
             </label>
             <div className="ck-guests">
-              <input id="ck-guests" type="range" min={6} max={120} step={1} value={guests} onChange={(e) => setGuests(Number(e.target.value))} />
+              <input id="ck-guests" type="range" min={6} max={MAX_GUESTS} step={1} value={guests} onChange={(e) => setGuests(Number(e.target.value))} />
               <output htmlFor="ck-guests">{guests}</output>
             </div>
             <div className="ck-result">
               <div>
-                <b>{suggestion ? `${suggestion.options.map((o) => kgLabel(o.weightKg).replace(" kg", "")).join("/")} kg` : "—"}</b>
+                <b>{suggested.length ? `${suggested.map((o) => kgLabel(o.weightKg).replace(" kg", "")).join("/")} kg` : "—"}</b>
                 <span>peso</span>
               </div>
               <div>
-                <b>{suggestion ? suggestion.options.map((o) => o.size.format).join("/") : "—"}</b>
+                <b>{suggested.length ? suggested.map((o) => o.size.format).join("/") : "—"}</b>
                 <span>formato</span>
               </div>
               <div>
-                <b>{suggestion?.serves ?? "—"}</b>
-                <span>fatias</span>
+                <b>{suggestion?.fits ? `${suggestion.people.min} a ${suggestion.people.max}` : "—"}</b>
+                <span>pessoas</span>
               </div>
             </div>
-            {suggestion ? (
-              suggestion.options.map((o) => (
+            {suggested.length > 0 && (
+              <CakeSizePicker
+                label="Tamanhos"
+                options={formatOptions(suggested[0].size.format, cake.weightsKg)}
+                active={suggested[0].size}
+                onPick={applySuggestion}
+              />
+            )}
+            {suggestion?.fits ? (
+              suggested.map((o) => (
                 <p key={sizeName(o.size)} className="ck-small">
                   <strong>
-                    {sizeName(o.size)} ({o.size.measure}), serve até {o.size.serves} fatias.
+                    {sizeName(o.size)} ({o.size.measure}), {peopleText(o.size)}.
                   </strong>{" "}
                   {minimumChargeNote(o.size, o.weightKg)}
                 </p>
               ))
+            ) : suggestion ? (
+              <p className="ck-small">
+                Este sabor serve até {suggestion.maxPeople} pessoas no maior tamanho. Para mais gente, fale com a loja.
+              </p>
             ) : (
               <p className="ck-small">Este sabor não tem tamanho do cardápio para essa quantidade. Fale com a loja.</p>
             )}
-            {suggestion?.options.map((o) => (
+            <p className="ck-small">
+              Contamos de {GRAMS_PER_PERSON.min} a {GRAMS_PER_PERSON.max} g de bolo por pessoa. Para mais de {MAX_GUESTS} pessoas,
+              fale com a loja.
+            </p>
+            {suggested.map((o) => (
               <button key={sizeName(o.size)} type="button" className="ck-btn ck-btn-olive" style={{ marginTop: 20, marginRight: 8 }} onClick={() => applySuggestion(o)}>
-                {suggestion.options.length > 1 ? `Usar ${o.size.format}` : "Usar esta sugestão"}
+                {suggested.length > 1 ? `Usar ${o.size.format}` : "Usar esta sugestão"}
               </button>
             ))}
           </div>
@@ -283,7 +313,7 @@ export function HomeBuilder({ cakes, stores, ownDeliveryStoreId, now: renderedAt
             </div>
             <p className="ck-small">
               {size
-                ? `${sizeName(size)} (${size.measure}), serve até ${size.serves} fatias. ${minimumChargeNote(size, weight)}`
+                ? `${sizeName(size)} (${size.measure}), ${peopleText(size)}. ${minimumChargeNote(size, weight)}`
                 : "O valor final depende da pesagem; se passar do peso escolhido, a diferença é cobrada na retirada."}
             </p>
             {cake.addons.length > 0 && (

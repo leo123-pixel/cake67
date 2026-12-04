@@ -1,6 +1,11 @@
 // Cake sizes from the bakery's menu (SPEC §7). Each size has a weight range;
 // the order is charged at the smallest offered weight inside the range and
 // any extra found on the scale is paid at pickup.
+//
+// refKg is the weight in the 2026 catalog ("Escolha o tamanho do seu bolo",
+// up to 10% more or less). It only feeds how many people a size serves; the
+// charge still follows minKg/maxKg until the bakery confirms otherwise.
+// widthCm (diameter or longest side) scales the size drawing.
 
 export type CakeSize = {
   format: string;
@@ -8,25 +13,46 @@ export type CakeSize = {
   measure: string;
   minKg: number;
   maxKg: number;
-  serves: number;
+  refKg: number;
+  widthCm: number;
 };
 
 export const CAKE_SIZES: CakeSize[] = [
-  { format: "Redondo", size: "Mini", measure: "13 cm", minKg: 1, maxKg: 1.4, serves: 10 },
-  { format: "Redondo", size: "P", measure: "15 cm", minKg: 1.5, maxKg: 1.9, serves: 15 },
-  { format: "Redondo", size: "M", measure: "17 cm", minKg: 2, maxKg: 2.4, serves: 18 },
-  { format: "Redondo", size: "G", measure: "20 cm", minKg: 2.5, maxKg: 3, serves: 25 },
-  { format: "Redondo", size: "GG", measure: "25 cm", minKg: 3.5, maxKg: 4, serves: 35 },
-  { format: "Régua", size: null, measure: "25×10 cm", minKg: 2.3, maxKg: 2.5, serves: 15 },
-  { format: "Retangular", size: "P", measure: "20×30 cm", minKg: 4, maxKg: 4.5, serves: 40 },
-  { format: "Retangular", size: "M", measure: "26×35 cm", minKg: 5.5, maxKg: 6.5, serves: 60 },
-  { format: "Retangular", size: "G", measure: "26×37 cm", minKg: 7.5, maxKg: 8, serves: 70 },
+  { format: "Redondo", size: "Mini", measure: "13 cm", minKg: 1, maxKg: 1.4, refKg: 1.3, widthCm: 13 },
+  { format: "Redondo", size: "P", measure: "15 cm", minKg: 1.5, maxKg: 1.9, refKg: 1.6, widthCm: 15 },
+  { format: "Redondo", size: "M", measure: "17 cm", minKg: 2, maxKg: 2.4, refKg: 2.2, widthCm: 17 },
+  { format: "Redondo", size: "G", measure: "20 cm", minKg: 2.5, maxKg: 3, refKg: 2.6, widthCm: 20 },
+  { format: "Redondo", size: "GG", measure: "25 cm", minKg: 3.5, maxKg: 4, refKg: 3.7, widthCm: 25 },
+  { format: "Régua", size: null, measure: "25×10 cm", minKg: 2.3, maxKg: 2.5, refKg: 2.5, widthCm: 25 },
+  { format: "Retangular", size: "P", measure: "20×30 cm", minKg: 4, maxKg: 4.5, refKg: 4.5, widthCm: 30 },
+  { format: "Retangular", size: "M", measure: "26×35 cm", minKg: 5.5, maxKg: 6.5, refKg: 6, widthCm: 35 },
+  { format: "Retangular", size: "G", measure: "26×37 cm", minKg: 7.5, maxKg: 8, refKg: 8, widthCm: 37 },
 ];
+
+// The catalog's suggestion: 100 g to 150 g of cake per person.
+export const GRAMS_PER_PERSON = { min: 100, max: 150 };
+
+export type People = { min: number; max: number };
+
+// A 150 g slice gives the fewest people, a 100 g slice the most.
+export function peopleFor(size: CakeSize): People {
+  const grams = Math.round(size.refKg * 1000);
+  return { min: Math.floor(grams / GRAMS_PER_PERSON.max), max: Math.floor(grams / GRAMS_PER_PERSON.min) };
+}
+
+export function peopleText(size: CakeSize) {
+  const { min, max } = peopleFor(size);
+  return `serve de ${min} a ${max} pessoas`;
+}
+
+// Most people the biggest menu size serves: the guest slider stops here.
+export const MAX_GUESTS = Math.max(...CAKE_SIZES.map((size) => peopleFor(size).max));
 
 // A size the cake can be ordered in: weightKg is what the order is charged at.
 export type CakeOption = { size: CakeSize; weightKg: number };
 
-export type CakeSuggestion = { options: CakeOption[]; serves: number };
+// fits false: no size this cake offers serves that many; maxPeople is the most it does.
+export type CakeSuggestion = { fits: true; options: CakeOption[]; people: People } | { fits: false; maxPeople: number };
 
 function normalize(text: string) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
@@ -74,18 +100,21 @@ export function sizeFor(format: string, weightKg: number): CakeSize | null {
   );
 }
 
-// Smallest size that serves everyone; sizes serving the same count are
-// alternatives (e.g. Redondo P or Régua for 15). Past the biggest, the biggest.
+// Lightest size that serves everyone with a 100 g slice; sizes of the same
+// catalog weight are alternatives. Past the biggest, no suggestion: the page
+// sends the customer to the store instead of promising one cake for everyone.
 export function suggestCake(guests: number, weights: number[], formats: string[]): CakeSuggestion | null {
   if (!Number.isFinite(guests) || guests < 1) return null;
 
   const options = formats.flatMap((format) => formatOptions(format, weights));
   if (options.length === 0) return null;
 
-  const counts = [...new Set(options.map((o) => o.size.serves))].sort((a, b) => a - b);
-  const serves = counts.find((n) => n >= guests) ?? counts[counts.length - 1];
-  const chosen = options.filter((o) => o.size.serves === serves).sort((a, b) => a.weightKg - b.weightKg);
-  return { options: chosen, serves };
+  const serving = options.filter((o) => peopleFor(o.size).max >= guests);
+  if (serving.length === 0) return { fits: false, maxPeople: Math.max(...options.map((o) => peopleFor(o.size).max)) };
+
+  const refKg = Math.min(...serving.map((o) => o.size.refKg));
+  const chosen = serving.filter((o) => o.size.refKg === refKg).sort((a, b) => a.weightKg - b.weightKg);
+  return { fits: true, options: chosen, people: peopleFor(chosen[0].size) };
 }
 
 export function minimumChargeNote(size: CakeSize, weightKg: number) {

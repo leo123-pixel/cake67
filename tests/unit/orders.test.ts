@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { CAKE_SIZES, keepWeight, MAX_GUESTS, minimumChargeNote, peopleFor, sizeFor, sizeName, suggestCake, weightChoices } from "@/lib/cake";
+import {
+  CAKE_SIZES,
+  CATALOG_WEIGHTS,
+  chargeNote,
+  keepWeight,
+  MAX_GUESTS,
+  peopleFor,
+  sizeFor,
+  sizeName,
+  suggestCake,
+  weightChoices,
+} from "@/lib/cake";
 import { addLine, countItems, EMPTY_CART, lineKey, parseStoredCart, rememberedStore, removeLine, setQty, toOrderItems } from "@/lib/cart/cart";
 import { formatPickup } from "@/lib/datetime";
 import { buildSlots } from "@/lib/schedule";
@@ -26,7 +37,9 @@ describe("tax id", () => {
 });
 
 describe("suggestCake", () => {
-  const weights = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8];
+  // What the cakes offer in production since the catalog of 2026.
+  const weights = CATALOG_WEIGHTS;
+  const halfKilos = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8];
   const formats = ["Redondo", "Retangular", "Régua"];
 
   const pick = (guests: number, w = weights, f = formats) => {
@@ -35,16 +48,16 @@ describe("suggestCake", () => {
   };
 
   it.each([
-    [8, ["Redondo Mini 1"]],
-    [13, ["Redondo Mini 1"]],
-    [14, ["Redondo P 1.5"]],
-    [17, ["Redondo M 2"]],
+    [8, ["Redondo Mini 1.3"]],
+    [13, ["Redondo Mini 1.3"]],
+    [14, ["Redondo P 1.6"]],
+    [17, ["Redondo M 2.2"]],
     [24, ["Régua 2.5"]],
-    [26, ["Redondo G 2.5"]],
-    [30, ["Redondo GG 3.5"]],
-    [40, ["Retangular P 4"]],
-    [50, ["Retangular M 5.5"]],
-    [80, ["Retangular G 7.5"]],
+    [26, ["Redondo G 2.6"]],
+    [30, ["Redondo GG 3.7"]],
+    [40, ["Retangular P 4.5"]],
+    [50, ["Retangular M 6"]],
+    [80, ["Retangular G 8"]],
   ])("%i guests -> %j", (guests, expected) => {
     expect(pick(guests)).toEqual(expected);
   });
@@ -56,13 +69,19 @@ describe("suggestCake", () => {
     expect(suggestCake(40, weights, ["Redondo"])).toEqual({ fits: false, maxPeople: 37 });
   });
 
-  it("charges the smallest offered weight inside the size's range", () => {
-    expect(pick(15, [2.3, 2.5], ["Régua"])).toEqual(["Régua 2.3"]);
+  it("charges the catalog weight, not the Régua's 2.5 kg that also falls in Redondo G", () => {
+    expect(pick(26, [2.5, 2.6], ["Redondo"])).toEqual(["Redondo G 2.6"]);
+    expect(weightChoices("Redondo", weights)).toEqual([1.3, 1.6, 2.2, 2.6, 3.7]);
+  });
+
+  it("without the catalog weight, charges the smallest offered weight inside the size's range", () => {
+    expect(pick(26, halfKilos, ["Redondo"])).toEqual(["Redondo G 2.5"]);
+    expect(pick(15, [2.3, 2.4], ["Régua"])).toEqual(["Régua 2.3"]);
     expect(pick(10, [1.2, 1.4], ["Redondo"])).toEqual(["Redondo Mini 1.2"]);
   });
 
   it("only suggests formats and weights the cake offers", () => {
-    expect(pick(10, weights, ["Retangular"])).toEqual(["Retangular P 4"]);
+    expect(pick(10, weights, ["Retangular"])).toEqual(["Retangular P 4.5"]);
     expect(pick(10, [3], ["Redondo"])).toEqual(["Redondo G 3"]);
     expect(suggestCake(10, weights, ["Coração"])).toBeNull();
     expect(suggestCake(0, weights, formats)).toBeNull();
@@ -96,12 +115,13 @@ describe("cake sizes", () => {
     expect(keepWeight("Retangular", [1, 4, 5.5], 5.5)).toBe(5.5);
   });
 
-  it("finds the size of a weight and explains the minimum charge", () => {
-    const mini = sizeFor("Redondo", 1.2);
-    expect(mini?.size).toBe("Mini");
+  it("finds the size of a weight and explains the charge", () => {
+    expect(sizeFor("Redondo", 1.2)?.size).toBe("Mini");
+    expect(sizeFor("Redondo", 2.6)?.size).toBe("G");
     expect(sizeFor("Retangular", 2)).toBeNull();
-    expect(minimumChargeNote(mini!, 1)).toBe(
-      "Pesa de 1 a 1,4 kg: cobramos o peso mínimo (1 kg) e, se na pesagem passar disso, a diferença é cobrada na retirada.",
+    expect(CATALOG_WEIGHTS).toEqual([1.3, 1.6, 2.2, 2.5, 2.6, 3.7, 4.5, 6, 8]);
+    expect(chargeNote(2.6)).toBe(
+      "Cobramos 2,6 kg no pedido. O bolo pode variar até 10% e, se na pesagem passar disso, a diferença é cobrada na retirada.",
     );
   });
 });

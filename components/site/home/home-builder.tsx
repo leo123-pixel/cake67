@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
+  chargeNote,
   formatOptions,
   GRAMS_PER_PERSON,
   keepWeight,
   MAX_GUESTS,
-  minimumChargeNote,
   peopleText,
   sizeFor,
   sizeName,
@@ -224,7 +224,7 @@ export function HomeBuilder({ cakes, stores, ownDeliveryStoreId, now: renderedAt
                   <strong>
                     {sizeName(o.size)} ({o.size.measure}), {peopleText(o.size)}.
                   </strong>{" "}
-                  {minimumChargeNote(o.size, o.weightKg)}
+                  {chargeNote(o.weightKg)}
                 </p>
               ))
             ) : suggestion ? (
@@ -313,7 +313,7 @@ export function HomeBuilder({ cakes, stores, ownDeliveryStoreId, now: renderedAt
             </div>
             <p className="ck-small">
               {size
-                ? `${sizeName(size)} (${size.measure}), ${peopleText(size)}. ${minimumChargeNote(size, weight)}`
+                ? `${sizeName(size)} (${size.measure}), ${peopleText(size)}. ${chargeNote(weight)}`
                 : "O valor final depende da pesagem; se passar do peso escolhido, a diferença é cobrada na retirada."}
             </p>
             {cake.addons.length > 0 && (

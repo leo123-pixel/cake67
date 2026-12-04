@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
+  chargeNote,
   formatOptions,
   GRAMS_PER_PERSON,
   keepWeight,
   MAX_GUESTS,
-  minimumChargeNote,
   peopleText,
   sizeFor,
   sizeName,
@@ -152,7 +152,7 @@ export function CakeConfigurator({ cakes }: { cakes: MadeToOrderProduct[] }) {
             <div key={sizeName(o.size)} className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <p>
                 Sugestão: <strong>{sizeName(o.size)}</strong> ({o.size.measure}), {peopleText(o.size)}.{" "}
-                {minimumChargeNote(o.size, o.weightKg)}
+                {chargeNote(o.weightKg)}
               </p>
               <button
                 type="button"
@@ -212,7 +212,7 @@ export function CakeConfigurator({ cakes }: { cakes: MadeToOrderProduct[] }) {
           </label>
           <p className="text-sm text-cocoa-soft sm:col-span-2">
             {size
-              ? `${sizeName(size)} (${size.measure}), ${peopleText(size)}. ${minimumChargeNote(size, weight)}`
+              ? `${sizeName(size)} (${size.measure}), ${peopleText(size)}. ${chargeNote(weight)}`
               : "O valor final depende da pesagem; se passar do peso escolhido, a diferença é cobrada na retirada."}
           </p>
           <div className="sm:col-span-2">

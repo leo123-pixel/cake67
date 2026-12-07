@@ -160,6 +160,7 @@ Cada loja precisa do endereço em campos (rua, número, bairro) e da categoria d
 ### Testar
 
 - Regras sem a Juma: `npm run test` (`tests/unit/courier.test.ts`, e o webhook em `courier-webhook.test.ts` e `juma-webhook-route.test.ts`) e `npm run test:integration` (`tests/integration/courier.test.ts`: status, uma chamada por pedido, `incerta`, o que só a service role grava, o que o cliente vê e a guarda do endereço). Nenhum dos dois chama a Juma.
+- Formas de pagamento liberadas para a empresa: `npm run juma:check -- empresa` mostra a empresa do login e as letras que a Juma habilitou nela, e diz se `MACHINE_PAYMENT_METHOD` está entre elas (o erro 43 ao chamar o entregador é exatamente isso). Se o login enxergar mais de uma empresa, não lista nenhuma.
 - Login e estimativa na Juma: `npm run juma:check` (lista as categorias) e `npm run juma:check -- "Rua da loja" número "Bairro da loja" "Rua" número "Bairro"` (estima uma entrega). Não chama entregador.
 - Chamada de verdade: a Juma não tem sandbox público. O teste é combinado com a Juma, de preferência na homologação (`api-vendas.`):
   1. Ponha `MACHINE_PAYMENT_METHOD` na Vercel (ou no `.env.local` para testar local) e reimplante.

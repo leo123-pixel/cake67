@@ -520,3 +520,46 @@ export async function deleteWebhook(config: MachineConfig, id: string, fetchImpl
   if (result.status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(result.body, result.status) };
   return { ok: true, value: String(data.message ?? "ok") };
 }
+
+// --- stage 15: company payment methods (juma:check -- empresa) -----------------
+// GET /empresas lists the companies the login sees, with the payment methods
+// enabled for each (`tipos_pagamento`). Code 43 on POST /entregas means
+// MACHINE_PAYMENT_METHOD is not among them. Read-only.
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  D: "Dinheiro",
+  B: "Débito",
+  C: "Crédito",
+  X: "Pix",
+  P: "Picpay",
+  H: "Whatsapp",
+  F: "Faturado",
+  R: "Carteira de créditos",
+};
+
+export type CompanyInfo = { id: string; name: string; status: string | null; paymentMethods: string[] };
+
+export function parseCompanies(status: number, body: unknown): WebhookAdminResult<CompanyInfo[]> {
+  const data = (body as { success?: unknown; data?: unknown } | null) ?? null;
+  if (status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(body, status) };
+  // No companies on the page: `data` is left out.
+  const list = Array.isArray(data.data) ? data.data : [];
+  return {
+    ok: true,
+    value: list.map((item) => {
+      const c = item as Record<string, unknown>;
+      return {
+        id: String(c.id ?? ""),
+        name: String(c.nome ?? ""),
+        status: typeof c.status_empresa === "string" ? c.status_empresa : null,
+        paymentMethods: Array.isArray(c.tipos_pagamento) ? c.tipos_pagamento.map((t) => String(t).toUpperCase()) : [],
+      };
+    }),
+  };
+}
+
+export async function listCompanies(config: MachineConfig, fetchImpl: Fetch = fetch): Promise<WebhookAdminResult<CompanyInfo[]>> {
+  const result = await call(fetchImpl, `${config.url}/empresas?limite=100`, { method: "GET", headers: machineHeaders(config) });
+  if ("error" in result) return { ok: false, error: result.error };
+  return parseCompanies(result.status, result.body);
+}

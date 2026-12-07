@@ -29,6 +29,7 @@
 ## Depende da Juma
 
 - `MACHINE_PAYMENT_METHOD`: `F` (Faturado), confirmada com a Juma pelo Leonardo em 2026-12-07. Pode ir para a Vercel quando o primeiro teste estiver combinado com a Juma.
+- 2026-12-07: a primeira chamada real (pedido C67-001029, Loja 3) voltou com `43: Tipo de pagamento inválido para essa empresa`: a empresa Cake 67 na Juma ainda não tem `F` entre as formas liberadas. Nada foi criado nem cobrado. `npm run juma:check -- empresa` mostra as formas liberadas para o login e diz se `MACHINE_PAYMENT_METHOD` está entre elas; depois que a Juma liberar `F`, "Chamar de novo" no pedido usa `C67-001029-2`.
 - ~~`empresa_id`~~ (D14): o login é "empresa" (Leonardo, 2026-12-07); não precisa.
 - ~~Login de homologação~~: vai ser o de produção (Leonardo, 2026-12-07). O primeiro teste é em produção, combinado com a Juma, abrindo e cancelando antes do aceite.
 - Texto dos motivos de cancelamento (T5) e se há cobrança por cancelamento depois do aceite (texto do aviso em T7).

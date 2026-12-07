@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { CourierPanel } from "@/components/admin/orders/courier-panel";
 import { OrderActions } from "@/components/admin/orders/order-actions";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { getConfirmationTemplate, getOrder } from "@/lib/admin/orders";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime, formatPickup } from "@/lib/datetime";
+import { courierSetup } from "@/lib/delivery/courier";
+import { courierHistory, isActive, latestCall } from "@/lib/delivery/courier-status";
 import { siteUrl } from "@/lib/env";
 import { formatBRL } from "@/lib/money";
 import { minutesLeft, STATUS_LABELS, STATUS_TONES } from "@/lib/order-status";
@@ -27,7 +30,7 @@ export default async function OrderDetailPage({ params }: Props) {
   // RLS hides orders from other stores: they come back as not found.
   const [detail, confirmationTemplate] = await Promise.all([getOrder(supabase, id), getConfirmationTemplate(supabase)]);
   if (!detail) notFound();
-  const { order, items, events, paymentEvents, linked, paidWith } = detail;
+  const { order, items, events, paymentEvents, linked, paidWith, courierCalls } = detail;
   const moneyIn = order.payment_status === "pago" || order.payment_status === "conferir";
 
   const left = order.status === "novo" ? minutesLeft(order.expires_at) : null;
@@ -37,6 +40,26 @@ export default async function OrderDetailPage({ params }: Props) {
   const notifyHref = order.store
     ? whatsappLink(order.customer_whatsapp, renderConfirmationMessage(confirmationTemplate, { ...order, store: order.store }, trackingUrl))
     : null;
+
+  // Stage 15 (AD-030): Juma courier, only for Juma deliveries (D1).
+  const jumaDelivery = order.fulfillment === "entrega" && !order.has_made_to_order && !order.own_delivery;
+  const courierCall = latestCall(courierCalls);
+  const showCourier = jumaDelivery && (courierCall !== null || ["confirmado", "em_producao", "pronto"].includes(order.status));
+  const courierBlocker = showCourier ? courierProblem(order) : null;
+  const hasActiveCourier = courierCall !== null && isActive(courierCall.state);
+
+  // Order events and courier calls in one timeline.
+  const history = [
+    ...events.map((event) => ({
+      key: `e${event.id}`,
+      at: event.created_at,
+      text: `${STATUS_LABELS[event.to_status]} · ${event.actor_name}`,
+      note: event.note,
+    })),
+    ...courierCalls.flatMap((call) =>
+      courierHistory(call).map((entry, index) => ({ key: `c${call.id}-${index}`, at: entry.at, text: entry.text, note: null })),
+    ),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
   return (
     <section className="space-y-6">
@@ -87,7 +110,10 @@ export default async function OrderDetailPage({ params }: Props) {
         hasMadeToOrder={order.has_made_to_order}
         notifyHref={notifyHref}
         paidText={moneyIn ? describePaid(order.amount_cents, order.paid_amount_cents) : null}
+        hasActiveCourier={hasActiveCourier}
       />
+
+      {showCourier && <CourierPanel orderId={order.id} status={order.status} call={courierCall} blocker={courierBlocker} />}
 
       {order.payment_status && (
         <section className="space-y-2 rounded-2xl border border-cocoa/10 bg-white p-4">
@@ -245,15 +271,31 @@ export default async function OrderDetailPage({ params }: Props) {
       <section className="space-y-2 rounded-2xl border border-cocoa/10 bg-white p-4">
         <h2 className="text-xl text-olive">Histórico</h2>
         <ol className="space-y-1 text-sm">
-          {events.map((event) => (
-            <li key={event.id}>
-              <span className="text-cocoa-soft">{formatDateTime(event.created_at)}</span> ·{" "}
-              {STATUS_LABELS[event.to_status]} · {event.actor_name}
-              {event.note && <span className="text-cocoa-soft"> · {event.note}</span>}
+          {history.map((entry) => (
+            <li key={entry.key}>
+              <span className="text-cocoa-soft">{formatDateTime(entry.at)}</span> · {entry.text}
+              {entry.note && <span className="text-cocoa-soft"> · {entry.note}</span>}
             </li>
           ))}
         </ol>
       </section>
     </section>
   );
+}
+
+type OrderRow = NonNullable<Awaited<ReturnType<typeof getOrder>>>["order"];
+
+// Why the panel cannot call Juma for this order; the database checks the same
+// (CK052, CK057) when the button is pressed.
+function courierProblem(order: OrderRow): string | null {
+  const setup = courierSetup();
+  if (!setup.ok) return `Chamar pelo painel ainda não está ligado: ${setup.problem} Chame pelo sistema da Juma.`;
+  const store = order.store;
+  if (!store?.address_street || !store.address_number || !store.address_district || !store.delivery_category_id) {
+    return "A loja não está configurada para a Juma (endereço em campos ou categoria). Confira em Lojas.";
+  }
+  if (!order.delivery_street || !order.delivery_number || !order.delivery_district) {
+    return "Pedido sem endereço em campos. Chame o entregador pelo sistema da Juma.";
+  }
+  return null;
 }

@@ -119,3 +119,60 @@ const ACCEPTED = new Set(["A", "AC", "AP", "S", "E"]);
 export function isAccepted(status: string | null): boolean {
   return status !== null && ACCEPTED.has(status);
 }
+
+// Stage 15, T8: what a call adds to the order's history ("Histórico").
+export type CourierHistoryCall = {
+  attempt: number;
+  state: CourierCallState;
+  requested_at: string;
+  requested_by_name: string;
+  accepted_at: string | null;
+  driver_name: string | null;
+  finished_at: string | null;
+  cancelled_at: string | null;
+  cancelled_by: "loja" | "entregador" | "juma" | null;
+  cancelled_by_name: string | null;
+  cancel_reason: string | null;
+  error: string | null;
+  updated_at: string;
+};
+
+export type CourierHistoryEntry = { at: string; text: string };
+
+const CANCELLED_BY: Record<"loja" | "entregador" | "juma", string> = {
+  loja: "pela loja",
+  entregador: "pelo entregador",
+  juma: "pela Juma",
+};
+
+export function courierHistory(call: CourierHistoryCall): CourierHistoryEntry[] {
+  const tentativa = call.attempt > 1 ? ` (tentativa ${call.attempt})` : "";
+  const entries: CourierHistoryEntry[] = [
+    { at: call.requested_at, text: `Entregador chamado na Juma${tentativa} · ${call.requested_by_name}` },
+  ];
+  if (call.accepted_at) {
+    entries.push({ at: call.accepted_at, text: `Entregador aceitou${call.driver_name ? ` · ${call.driver_name}` : ""}` });
+  }
+  if (call.finished_at) entries.push({ at: call.finished_at, text: "Juma finalizou a entrega" });
+  if (call.cancelled_at) {
+    const who = call.cancelled_by_name ?? (call.cancelled_by ? CANCELLED_BY[call.cancelled_by] : null);
+    const by = call.cancelled_by_name ? ` · ${who}` : who ? ` ${who}` : "";
+    const reason = call.cancel_reason ? ` · ${call.cancel_reason}` : "";
+    const what = call.state === "conferir" ? "Cancelamento do entregador pedido" : "Entregador cancelado";
+    entries.push({ at: call.cancelled_at, text: `${what}${by}${reason}` });
+  }
+  if (call.state === "recusada") {
+    entries.push({ at: call.updated_at, text: `Juma recusou a chamada${call.error ? ` · ${call.error}` : ""}` });
+  }
+  if (call.state === "nao_atendida") entries.push({ at: call.updated_at, text: "Nenhum entregador aceitou" });
+  if (call.state === "incerta") entries.push({ at: call.updated_at, text: "Sem resposta clara da Juma: conferir" });
+  if (call.state === "conferir") {
+    entries.push({ at: call.updated_at, text: `Conferir no sistema da Juma${call.error ? ` · ${call.error}` : ""}` });
+  }
+  return entries;
+}
+
+// The call the panel shows: the latest attempt.
+export function latestCall<T extends { attempt: number }>(calls: readonly T[]): T | null {
+  return calls.reduce<T | null>((latest, call) => (!latest || call.attempt > latest.attempt ? call : latest), null);
+}

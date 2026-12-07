@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   cancelReasonLabel,
   courierBadge,
+  courierHistory,
   customerStage,
   isAccepted,
+  latestCall,
   panelLabel,
   stateForStatus,
 } from "@/lib/delivery/courier-status";
@@ -258,5 +260,77 @@ describe("courier status", () => {
     expect(cancelReasonLabel(10)).toBe("Outros casos");
     expect(cancelReasonLabel(34)).toBe("Preciso alterar o endereço");
     expect(cancelReasonLabel(1)).toBeNull();
+  });
+});
+
+describe("courier history (T8)", () => {
+  const base = {
+    attempt: 1,
+    state: "ativa" as const,
+    requested_at: "2026-12-07T15:00:00Z",
+    requested_by_name: "Ana",
+    accepted_at: null,
+    driver_name: null,
+    finished_at: null,
+    cancelled_at: null,
+    cancelled_by: null,
+    cancelled_by_name: null,
+    cancel_reason: null,
+    error: null,
+    updated_at: "2026-12-07T15:01:00Z",
+  };
+
+  it("lists call, acceptance and finish", () => {
+    const entries = courierHistory({
+      ...base,
+      state: "finalizada",
+      accepted_at: "2026-12-07T15:03:00Z",
+      driver_name: "João",
+      finished_at: "2026-12-07T15:40:00Z",
+    });
+    expect(entries.map((entry) => entry.text)).toEqual([
+      "Entregador chamado na Juma · Ana",
+      "Entregador aceitou · João",
+      "Juma finalizou a entrega",
+    ]);
+  });
+
+  it("names who cancelled and why", () => {
+    const byStaff = courierHistory({
+      ...base,
+      attempt: 2,
+      state: "cancelada",
+      cancelled_at: "2026-12-07T15:05:00Z",
+      cancelled_by: "loja",
+      cancelled_by_name: "Bia",
+      cancel_reason: "Outro motivo",
+    });
+    expect(byStaff[0].text).toBe("Entregador chamado na Juma (tentativa 2) · Ana");
+    expect(byStaff[1].text).toBe("Entregador cancelado · Bia · Outro motivo");
+
+    const byDriver = courierHistory({ ...base, state: "cancelada", cancelled_at: "2026-12-07T15:05:00Z", cancelled_by: "entregador" });
+    expect(byDriver[1].text).toBe("Entregador cancelado pelo entregador");
+  });
+
+  it("flags calls to check at Juma", () => {
+    const entries = courierHistory({
+      ...base,
+      state: "conferir",
+      cancelled_at: "2026-12-07T15:05:00Z",
+      cancelled_by_name: "Bia",
+      error: "sem resposta",
+    });
+    expect(entries.map((entry) => entry.text)).toEqual([
+      "Entregador chamado na Juma · Ana",
+      "Cancelamento do entregador pedido · Bia",
+      "Conferir no sistema da Juma · sem resposta",
+    ]);
+    expect(courierHistory({ ...base, state: "nao_atendida" })[1].text).toBe("Nenhum entregador aceitou");
+    expect(courierHistory({ ...base, state: "recusada", error: "fora da área" })[1].text).toBe("Juma recusou a chamada · fora da área");
+  });
+
+  it("picks the latest attempt", () => {
+    expect(latestCall([])).toBeNull();
+    expect(latestCall([{ attempt: 1 }, { attempt: 3 }, { attempt: 2 }])).toEqual({ attempt: 3 });
   });
 });

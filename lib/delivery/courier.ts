@@ -6,8 +6,10 @@ import {
   CANCEL_BEFORE_ACCEPT,
   CANCEL_REASONS,
   cancelReasonLabel,
+  driverCancelReopens,
   isAccepted,
   ORDER_CANCELLED_REASON,
+  REDISTRIBUTING,
   stateForStatus,
   type CourierCallState,
 } from "./courier-status";
@@ -19,8 +21,10 @@ import {
   openDelivery,
   readMachineConfig,
   readPaymentMethod,
+  type Details,
   type MachineConfig,
   type PaymentMethod,
+  type StatusWebhook,
 } from "./machine";
 
 // Stage 15 (AD-030). The rules live in the database (courier_call_begin and
@@ -169,22 +173,27 @@ export async function callCourier(
 }
 
 // Asks Juma how the delivery is going and records it (D8). Never throws.
-// Without `force`, does nothing if the call was checked less than 30 s ago.
-export async function refreshCourierCall(callId: string, options: { force?: boolean } = {}): Promise<void> {
+// Brake: without `force`, does nothing if the call was checked less than
+// `minIntervalMs` ago (30 s by default; the webhook uses a shorter one).
+// `reopen`: will_reopen from the status webhook, when it said "C".
+export type RefreshOptions = { force?: boolean; minIntervalMs?: number; reopen?: boolean | null };
+
+export async function refreshCourierCall(callId: string, options: RefreshOptions = {}): Promise<void> {
   try {
-    await refresh(callId, options.force ?? false);
+    await refresh(callId, options);
   } catch (error) {
     console.error(`courier refresh ${callId}: ${String(error).slice(0, 300)}`);
   }
 }
 
-async function refresh(callId: string, force: boolean): Promise<void> {
+async function refresh(callId: string, options: RefreshOptions): Promise<void> {
   const config = readMachineConfig();
   if (!config) return;
   const admin = createAdminClient();
   const { data: call } = await admin.from("courier_calls").select("*").eq("id", callId).maybeSingle();
   if (!call || call.state !== "ativa" || !call.machine_id) return;
-  if (!force && call.checked_at && Date.now() - Date.parse(call.checked_at) < REFRESH_INTERVAL_MS) return;
+  const brake = options.force ? 0 : (options.minIntervalMs ?? REFRESH_INTERVAL_MS);
+  if (call.checked_at && Date.now() - Date.parse(call.checked_at) < brake) return;
 
   const checkedAt = new Date().toISOString();
   const status = await getDeliveryStatus(config, call.machine_id);
@@ -195,7 +204,7 @@ async function refresh(callId: string, force: boolean): Promise<void> {
     return;
   }
 
-  const state = stateForStatus(status.status);
+  let state = stateForStatus(status.status);
   const patch: Record<string, Json | undefined> = {
     juma_status: status.status,
     juma_phase: status.phase,
@@ -206,29 +215,55 @@ async function refresh(callId: string, force: boolean): Promise<void> {
   // Details when something changed, a driver is expected but missing, or it ended.
   const changed = status.status !== call.juma_status;
   const missingDriver = isAccepted(status.status) && !call.driver_name;
+  let details: Details | null = null;
   if (changed || missingDriver || state !== "ativa") {
-    const details = await getDeliveryDetails(config, call.machine_id);
-    if (details.ok) {
-      if (details.driver) {
-        patch.driver_name = details.driver.name;
-        patch.driver_phone = details.driver.phone;
-        patch.vehicle_plate = details.driver.plate;
-        patch.vehicle_model = details.driver.model;
-      }
-      patch.accepted_at = details.acceptedAt ?? undefined;
-      patch.estimated_cents = details.estimatedCents ?? undefined;
-      if (state === "finalizada") {
-        patch.finished_at = details.finishedAt ?? checkedAt;
-        patch.final_cents = details.finalCents ?? undefined;
-        patch.final_km = details.finalKm ?? undefined;
-      }
-      if (state === "cancelada" && details.cancellation) {
-        patch.cancelled_by = details.cancellation.by;
-        patch.cancel_reason = details.cancellation.reason ?? undefined;
-        patch.cancelled_at = details.cancellation.at ?? checkedAt;
-      }
-    } else {
-      console.error(`courier details ${call.machine_id}: ${details.error}`);
+    const result = await getDeliveryDetails(config, call.machine_id);
+    if (result.ok) details = result;
+    else console.error(`courier details ${call.machine_id}: ${result.error}`);
+  }
+
+  // A driver's cancellation that Juma turns back into a search (will_reopen).
+  if (
+    state === "cancelada" &&
+    driverCancelReopens({
+      reopen: options.reopen,
+      cancelledBy: details?.cancellation?.by ?? null,
+      cancelledAt: details?.cancellation?.at ?? null,
+      now: Date.now(),
+    })
+  ) {
+    state = "ativa";
+    Object.assign(patch, {
+      juma_status: REDISTRIBUTING,
+      juma_phase: null,
+      driver_name: null,
+      driver_phone: null,
+      vehicle_plate: null,
+      vehicle_model: null,
+      accepted_at: null,
+      error: "o entregador cancelou; a Juma está procurando outro",
+    });
+    details = null;
+  }
+
+  if (details) {
+    if (details.driver) {
+      patch.driver_name = details.driver.name;
+      patch.driver_phone = details.driver.phone;
+      patch.vehicle_plate = details.driver.plate;
+      patch.vehicle_model = details.driver.model;
+    }
+    patch.accepted_at = details.acceptedAt ?? undefined;
+    patch.estimated_cents = details.estimatedCents ?? undefined;
+    if (state === "finalizada") {
+      patch.finished_at = details.finishedAt ?? checkedAt;
+      patch.final_cents = details.finalCents ?? undefined;
+      patch.final_km = details.finalKm ?? undefined;
+    }
+    if (state === "cancelada" && details.cancellation) {
+      patch.cancelled_by = details.cancellation.by;
+      patch.cancel_reason = details.cancellation.reason ?? undefined;
+      patch.cancelled_at = details.cancellation.at ?? checkedAt;
     }
   }
   if (state === "cancelada" && !patch.cancelled_at) {
@@ -243,6 +278,30 @@ async function refresh(callId: string, force: boolean): Promise<void> {
 
   if (state !== call.state) patch.state = state;
   await record(callId, patch);
+}
+
+// Status webhook (stage 15): Juma says a delivery changed. Nothing in the body
+// is trusted or stored; the call is looked up by Juma's id and asked again,
+// with a short brake so a burst of events (or forged ones) stays cheap.
+export const WEBHOOK_BRAKE_MS = 5_000;
+export type WebhookOutcome = "refreshed" | "closed" | "unknown";
+
+export async function handleCourierWebhook(event: StatusWebhook): Promise<WebhookOutcome> {
+  const { data: call, error } = await createAdminClient()
+    .from("courier_calls")
+    .select("id, state")
+    .eq("machine_id", event.requestId)
+    .order("attempt", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`courier webhook lookup: ${error.message}`);
+  if (!call) return "unknown";
+  if (call.state !== "ativa") return "closed";
+  await refreshCourierCall(call.id, {
+    minIntervalMs: WEBHOOK_BRAKE_MS,
+    reopen: event.statusCode === "C" ? event.willReopen : undefined,
+  });
+  return "refreshed";
 }
 
 // Panel: refreshes the active call of an order the staff member can see

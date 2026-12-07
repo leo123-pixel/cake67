@@ -21,7 +21,8 @@ courier_calls (uma linha por tentativa)
   │   GET /entregas/{id}/status, /detalhes e /links-rastreio
   │
   ├── painel: ao abrir o pedido, botão "Atualizar" e a cada 30 s com a aba visível
-  └── /pedido/[code]: ao abrir a página (get_order_courier só devolve situação e link)
+  ├── /pedido/[code]: ao abrir a página (get_order_courier só devolve situação e link)
+  └── POST /api/webhooks/juma: a Juma avisa que a situação mudou (freio de 5 s)
 ```
 
 As regras ficam no banco, como no resto dos pedidos (etapa 05): quem pode chamar, em que status, e "uma chamada ativa por pedido". O servidor só fala com a Juma. Os dados que vêm da Juma (número, entregador, valores, link) são gravados por uma função que só a service role executa, então a equipe não consegue forjar um entregador ou um valor final mexendo na requisição.
@@ -151,7 +152,7 @@ Sem `MACHINE_PAYMENT_METHOD`, o painel mostra "Forma de pagamento da Juma não c
 ## Servidor · `lib/delivery/courier.ts` (server-only)
 
 - `callCourier(orderId, { confirmUnpaid, retryUncertain })`: lê o pedido com a sessão; se pago online e não `pago`, sem `confirmUnpaid` → `{ needsConfirm: "unpaid" }` (D3). Chama `courier_call_begin` com a sessão, depois a Juma, e grava com `courier_call_record` (service role). Logo depois de aberta, faz uma primeira atualização (status + detalhes + rastreio).
-- `refreshCourierCall(callId, { force })`: se `checked_at` tem menos de 30 s e não é `force`, não faz nada. Senão `GET status`; quando o status mudou ou faltam dados, também `detalhes`; com `tracking_url` vazio e chamada ativa, `links-rastreio`. Converte para o estado de `courier_call_state` e grava. Nunca lança: falha vira `error` e a última situação fica.
+- `refreshCourierCall(callId, { force, minIntervalMs, reopen })`: se `checked_at` tem menos de `minIntervalMs` (30 s; 5 s no webhook) e não é `force`, não faz nada. Senão `GET status`; quando o status mudou ou faltam dados, também `detalhes`; com `tracking_url` vazio e chamada ativa, `links-rastreio`. Converte para o estado de `courier_call_state` e grava. Nunca lança: falha vira `error` e a última situação fica. Cancelamento pelo entregador que a Juma reabre (D13, `driverCancelReopens`): com `reopen` verdadeiro ou nos 3 minutos depois do cancelamento, grava `juma_status = 'T'` (redistribuindo), limpa entregador e `accepted_at`, deixa a chamada `ativa` com o aviso "o entregador cancelou; a Juma está procurando outro". Com `reopen` falso, ou depois dos 3 minutos, fecha como `cancelada`.
 - `cancelCourier(callId, { motivoId?, actor })`: `courier_call_cancel_check` com a sessão; antes do aceite usa `motivo_id` 10; depois exige o motivo escolhido. Chama a Juma e grava `cancelada` (ou `conferir` quando a Juma não confirma e o pedido está sendo cancelado).
 - `lib/delivery/courier-status.ts` (puro): mapa `status`/`fase` → rótulo do painel, `stage` do cliente e `courier_call_state` (tabela da spec); lista de motivos de cancelamento depois do aceite, com o texto da documentação: 2 Mudança de planos, 12 Condutor não está vindo, 34 Preciso alterar o endereço, 37 Condutor está demorando demais, 38 Condutor está parado, 39 Condutor pediu para eu cancelar, 40 Não consegui falar com o condutor, 41 Outro motivo (padrão). Os demais permitidos (1, 6, 18, 32, 33, 35, 36) são frases do ponto de vista do passageiro e ficam fora da lista. Antes do aceite a Juma só aceita o 10 ("Outros casos").
 
@@ -172,9 +173,21 @@ Server Actions em `app/admin/(panel)/pedidos/actions.ts`: `callCourierAction`, `
 - **Lista de pedidos**: selo com a situação da última chamada nos pedidos de entrega pela Juma (sem chamada, procurando, a caminho, entregue, não atendida). Lido da tabela, sem chamar a Juma.
 - **Custo (P2)**: no pedido, "Cobrado do cliente: R$ X · Juma: R$ Y"; no CSV, "Entrega Juma (valor final)" e "Diferença", da última chamada `finalizada`.
 
-## Webhook de status (depois)
+## Webhook de status · `app/api/webhooks/juma/route.ts`
 
-A Machine tem um webhook de status (`event_type` `STATUS`/`OCCURRENCE`, `request_id`, `status_code`, `source_event_id` para não repetir, entrega "pelo menos uma vez"), assinado com HMAC-SHA-512 no cabeçalho `Signature-V2` a partir da chave da API. A documentação não mostra como montar a assinatura nem como cadastrar o webhook. Sem isso não dá para confiar no corpo, então esta etapa fica com a consulta. Quando a Juma explicar, entra uma rota `POST /api/webhooks/juma` que confere a assinatura e chama `refreshCourierCall(force)` (o corpo só serve de aviso, como na InfinitePay), sem mudar o resto. A ocorrência `CF` (`CANCELLATION_FEE_CHARGED`) confirma que existe taxa de cancelamento.
+Documentação: `/pages/v2/entregas/webhooks/sobre.md` e `endpoint/*.md`. O evento de status traz `request_id` (o `id_mch`), `status_code`, `source_event_id` (igual nos reenvios), `will_reopen` (só em `C`) e os dados do entregador, com CPF, foto e chave Pix. A entrega é "pelo menos uma vez", com reenvio e bloqueio do webhook depois de muitas falhas. A assinatura `Signature-V2` é HMAC-SHA-512 com a chave da API; a documentação diz que, no de posição, a mensagem é o corpo inteiro, e não diz qual é no de status.
+
+O corpo só serve de aviso, como na InfinitePay (etapa 12):
+
+1. Sem `MACHINE_*` configuradas → 200 `disabled`.
+2. Com `MACHINE_WEBHOOK_TOKEN`, a URL precisa trazer `?t=<token>` (comparação em tempo constante) → senão 401.
+3. Corpo acima de 64 KB → 413.
+4. `checkWebhookSignature(raw, Signature-V2, apiKey)` diz se bateu com o corpo cru (`raw`), com o corpo re-serializado (`reserialized`), se não bateu (`mismatch`) ou se não veio (`missing`). O resultado vai para o log; com `MACHINE_WEBHOOK_SIGNATURE=enforce`, `mismatch`/`missing` → 401. Até a Juma confirmar a conta e o log mostrar `raw` ou `reserialized` nos eventos reais, fica só no log (D12).
+5. `parseStatusWebhook` lê só `request_id` (dígitos), `status_code` (1 ou 2 letras maiúsculas), `source_event_id` e `will_reopen`. Outro formato (posição, mensagens, JSON inválido) → 200 `ignored`.
+6. `handleCourierWebhook`: última chamada com `machine_id = request_id`; nenhuma → `unknown`; fora de `ativa` → `closed`; senão `refreshCourierCall(id, { minIntervalMs: 5 s, reopen: will_reopen em C })` → `refreshed`. O freio de 5 s absorve reenvios e rajadas (e eventos forjados, que no máximo fazem o servidor perguntar à Juma). Sem índice novo: a tabela tem poucas linhas.
+7. Log: só `request_id`, `status_code`, resultado e situação da assinatura; o corpo nunca. Erro do banco → 500, para a Juma reenviar.
+
+O middleware só cobre `/admin` e `/auth`, então a rota é pública. Cadastro, consulta e remoção pela linha de comando: `npm run juma:webhook -- list | register [url] [solicitante|corrida] | status <id> | delete <id>` (`scripts/juma-webhook.ts`; a URL padrão é `NEXT_PUBLIC_SITE_URL/api/webhooks/juma?t=…`, e o token aparece mascarado). Usuário "empresa" não manda `responsavel`; a Juma aceita até 5 webhooks por tipo (código 101). A ocorrência `CF` (`CANCELLATION_FEE_CHARGED`) confirma que existe taxa de cancelamento.
 
 ## Site · `/pedido/[code]`
 
@@ -182,6 +195,7 @@ Ao abrir a página, o servidor procura a chamada ativa do pedido (pelo código e
 
 ## Testes
 
+- **Webhook** (`tests/unit/courier-webhook.test.ts`, `tests/unit/juma-webhook-route.test.ts`): leitura do evento (descarta posição e formato estranho), assinatura crua, re-serializada, errada e ausente, `driverCancelReopens`, lista/cadastro/situação/remoção com os caminhos da documentação; rota com token, `enforce`, corpo grande, corpo de outro tipo, erro do banco → 500 e log sem o corpo.
 - **Unitários** (`tests/unit/courier.test.ts`): corpo do `POST /entregas`; leitura da abertura (aberta, 200 sem `id_mch`, 400, código 8, 429 com `Retry-After`, 500 código 0, timeout); detalhes sem CPF; mapa de status (todos os códigos da spec e um desconhecido); `external_id` com sufixo; `MACHINE_PAYMENT_METHOD` inválida.
 - **Integração** (`tests/integration/courier.test.ts`, projeto real, **sem chamar a Juma**): `courier_call_begin` recusa fora de `pronto` (`CK020`), retirada, encomenda e loja sem configuração; atendente de outra loja recebe `42501`; duas chamadas seguidas → `CK054`; `incerta` sem e com `p_retry_uncertain`; `authenticated` e `anon` não escrevem em `courier_calls` nem executam `courier_call_record`; `get_order_courier` não devolve entregador e exige token; trigger de guarda. `rls.test.ts` ganha `courier_calls`.
 - **Juma de verdade**: `npm run juma:check -- --dispatch` abre e cancela uma entrega, e **só roda com a URL de homologação** (`api-vendas.`); recusa a URL de produção. O teste em produção, se não houver homologação, é combinado com a Juma e feito à mão (README).
@@ -191,3 +205,4 @@ Ao abrir a página, o servidor procura a chamada ativa do pedido (pelo código e
 1. Migration no projeto antes do deploy (só acrescenta; o código antigo não lê nada novo).
 2. `MACHINE_PAYMENT_METHOD` na Vercel quando a Juma responder (até lá o botão fica desabilitado, e o resto da etapa funciona).
 3. Deploy; conferir no painel um pedido em `pronto` de delivery.
+4. Webhook (opcional, com ok do Leonardo): gerar `MACHINE_WEBHOOK_TOKEN` na Vercel e no `.env.local`, deploy, `npm run juma:webhook -- register`, conferir com `list` e `status <id>`. Depois de alguns eventos reais, olhar no log da Vercel a situação da assinatura; se for sempre `raw` ou `reserialized`, ligar `MACHINE_WEBHOOK_SIGNATURE=enforce`.

@@ -225,3 +225,27 @@ export function courierCost(
     differenceCents: chargedCents === null ? null : chargedCents - finished.final_cents,
   };
 }
+
+// When the driver cancels, Juma may put the same delivery back in distribution
+// (webhook "will_reopen": true; the next status is D). The status query does not
+// say so, so a driver's cancellation keeps the call active for a while: without
+// this, the panel would show "cancelled" while Juma looks for another driver,
+// and the team could call a second one.
+export const REOPEN_GRACE_MS = 3 * 60_000;
+
+export function driverCancelReopens(input: {
+  // will_reopen from the webhook, when the check came from one.
+  reopen: boolean | null | undefined;
+  cancelledBy: "loja" | "entregador" | "juma" | null;
+  cancelledAt: string | null;
+  now: number;
+}): boolean {
+  if (input.reopen === true) return true;
+  if (input.reopen === false) return false;
+  if (input.cancelledBy !== "entregador" || !input.cancelledAt) return false;
+  const at = Date.parse(input.cancelledAt);
+  return Number.isFinite(at) && input.now - at < REOPEN_GRACE_MS;
+}
+
+// Juma status stored while it looks for another driver ("T" = redistribuindo).
+export const REDISTRIBUTING = "T";

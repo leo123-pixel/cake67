@@ -7,6 +7,7 @@ import {
   isAccepted,
   latestCall,
   panelLabel,
+  parseCustomerCourier,
   stateForStatus,
 } from "@/lib/delivery/courier-status";
 import {
@@ -332,5 +333,25 @@ describe("courier history (T8)", () => {
   it("picks the latest attempt", () => {
     expect(latestCall([])).toBeNull();
     expect(latestCall([{ attempt: 1 }, { attempt: 3 }, { attempt: 2 }])).toEqual({ attempt: 3 });
+  });
+});
+
+describe("customer courier (T9, D11)", () => {
+  it("keeps the stage and an https tracking link", () => {
+    expect(
+      parseCustomerCourier({ stage: "saiu", tracking_url: "https://rastreio.example/abc", updated_at: "2026-12-07T15:00:00Z" }),
+    ).toEqual({ stage: "saiu", trackingUrl: "https://rastreio.example/abc", updatedAt: "2026-12-07T15:00:00Z" });
+  });
+
+  it("drops links that are not https and the link once delivered", () => {
+    expect(parseCustomerCourier({ stage: "saiu", tracking_url: "javascript:alert(1)", updated_at: "x" })?.trackingUrl).toBeNull();
+    expect(parseCustomerCourier({ stage: "saiu", tracking_url: "http://a.example", updated_at: "x" })?.trackingUrl).toBeNull();
+    expect(parseCustomerCourier({ stage: "entregue", tracking_url: "https://a.example", updated_at: "x" })?.trackingUrl).toBeNull();
+  });
+
+  it("treats anything else as no courier", () => {
+    expect(parseCustomerCourier(null)).toBeNull();
+    expect(parseCustomerCourier({ stage: "cancelada", tracking_url: null, updated_at: "x" })).toBeNull();
+    expect(parseCustomerCourier({ stage: "saiu", tracking_url: null })).toBeNull();
   });
 });

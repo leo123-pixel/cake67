@@ -176,3 +176,33 @@ export function courierHistory(call: CourierHistoryCall): CourierHistoryEntry[] 
 export function latestCall<T extends { attempt: number }>(calls: readonly T[]): T | null {
   return calls.reduce<T | null>((latest, call) => (!latest || call.attempt > latest.attempt ? call : latest), null);
 }
+
+// Stage 15, T9: the customer page (D11: stage and tracking link only).
+export const CUSTOMER_STAGE_TEXT: Record<CustomerStage, string> = {
+  procurando: "Estamos chamando um entregador para buscar seu pedido na loja.",
+  a_caminho_loja: "Um entregador está indo buscar seu pedido na loja.",
+  saiu: "Seu pedido saiu para entrega. Acompanhe o entregador pelo link.",
+  entregue: "O entregador finalizou a entrega.",
+};
+
+export const CUSTOMER_STAGES: readonly CustomerStage[] = ["procurando", "a_caminho_loja", "saiu", "entregue"];
+
+export type CustomerCourier = { stage: CustomerStage; trackingUrl: string | null; updatedAt: string };
+
+// What get_order_courier returns, checked; anything else counts as no courier.
+export function parseCustomerCourier(value: unknown): CustomerCourier | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const stage = raw.stage;
+  if (typeof stage !== "string" || !CUSTOMER_STAGES.includes(stage as CustomerStage)) return null;
+  if (typeof raw.updated_at !== "string") return null;
+  let trackingUrl: string | null = null;
+  if (typeof raw.tracking_url === "string" && stage !== "entregue") {
+    try {
+      if (new URL(raw.tracking_url).protocol === "https:") trackingUrl = raw.tracking_url;
+    } catch {
+      trackingUrl = null;
+    }
+  }
+  return { stage: stage as CustomerStage, trackingUrl, updatedAt: raw.updated_at };
+}

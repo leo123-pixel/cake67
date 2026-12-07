@@ -1,6 +1,6 @@
 # 15 · Chamar o entregador da Juma pelo painel — Specification
 
-**Status**: Draft (rascunho de 2026-12-07, aguardando o Leonardo e as respostas da Juma)
+**Status**: Approved (Leonardo no Claude Code, 2026-12-07) · decisão AD-030 · perguntas para a Juma ainda abertas
 
 ## Problem Statement
 
@@ -27,11 +27,11 @@ A API da Juma (plataforma Machine, **Entregas v2**) já permite abrir a entrega 
 - **Cobrar do cliente** a diferença entre a taxa do site e o valor final da Juma: a Cake 67 absorve (AD-020).
 - **Recibo** da Juma (`recibo-entrega`).
 
-## Decisões (propostas)
+## Decisões
 
 - **D1 · Só pedido de entrega pela Juma.** O botão aparece em pedido com `fulfillment = 'entrega'` e sem encomenda (parte de delivery ou de vitrine). Pedido de encomenda com entrega (carro próprio) não tem o botão.
-- **D2 · Um clique, a partir de "confirmado".** O botão "Chamar entregador" fica disponível com o pedido em `confirmado`, `em_producao` ou `pronto`. Em `novo`, `entregue`, `cancelado` e `expirado`, não. A equipe escolhe a hora (normalmente quando o pedido está quase pronto, porque o motoboy chega em poucos minutos).
-- **D3 · Pagamento online antes.** Se o pedido paga online (AD-021) e ainda não está `pago`, o painel avisa "O pagamento ainda não foi confirmado" e pede uma segunda confirmação antes de chamar. Pedido com taxa a combinar ou pagamento combinado no WhatsApp chama normalmente.
+- **D2 · Um clique, com o pedido pronto.** O botão "Chamar entregador" só fica disponível com o pedido em `pronto` (escolha do Leonardo, 2026-12-07). Nos outros status, não. O motoboy chega em poucos minutos, então o pedido precisa estar pronto para sair.
+- **D3 · Pagamento online só avisa.** Se o pedido paga online (AD-021) e ainda não está `pago`, o painel avisa "O pagamento ainda não foi confirmado" e pede uma segunda confirmação antes de chamar, sem bloquear (escolha do Leonardo, 2026-12-07). Pedido com taxa a combinar ou pagamento combinado no WhatsApp chama normalmente.
 - **D4 · Dados que vão para a Juma.** Tudo vem do banco, nada é digitado de novo:
   - partida (`partida`): rua e número, bairro, Campo Grande - MS, da loja do pedido (os mesmos campos da etapa 11);
   - categoria (`categoria_id`): a da loja (etapa 11);
@@ -40,10 +40,11 @@ A API da Juma (plataforma Machine, **Entregas v2**) já permite abrir a entrega 
   - `retorno`: não; `valor_cobrar`: não usado (o cliente já pagou ou combina com a loja).
 - **D5 · Forma de pagamento da Juma.** A Cake 67 paga a Juma, não o cliente. Proposta: `forma_pagamento = 'F'` (Faturado), a confirmar com a Juma (Open Questions). O código fica numa configuração, não no código.
 - **D6 · Uma entrega ativa por pedido.** O banco garante no máximo uma chamada ativa por pedido (aberta, aguardando, aceita, em andamento). Uma nova só pode ser aberta depois que a anterior foi cancelada ou não atendida.
-- **D7 · Status do pedido continua manual.** Quando a Juma diz "finalizada", o painel mostra "Entregue pela Juma" e oferece "Marcar como entregue" num clique, mas não muda o pedido sozinho (marcar `entregue` mexe nas peças da vitrine por peso, AD-018). Quando o entregador é aceito, o painel oferece "Marcar como pronto" se o pedido ainda não estiver.
+- **D7 · Status do pedido continua manual.** Quando a Juma diz "finalizada", o painel mostra "Entregue pela Juma" e oferece "Marcar como entregue" num clique, mas não muda o pedido sozinho (escolha do Leonardo, 2026-12-07; marcar `entregue` mexe nas peças da vitrine por peso, AD-018).
 - **D8 · Situação por consulta.** A documentação de Entregas v2 não traz webhook de entrega. A situação é atualizada consultando a Juma: ao abrir o pedido no painel, com um botão "Atualizar" e a cada 30 segundos enquanto o pedido estiver aberto na tela e a entrega ativa. A página do cliente consulta o que está no banco (sem chamar a Juma a cada visita) e o servidor atualiza no máximo a cada 30 segundos por entrega. Se a Juma tiver webhook de entrega, ele entra depois sem mudar o resto.
 - **D9 · Quem pode.** Admin em qualquer loja; atendente só nos pedidos da própria loja, como o resto do painel. Fica registrado quem chamou e quem cancelou.
 - **D10 · Credenciais e ambiente.** As mesmas variáveis `MACHINE_*` da etapa 11, só no servidor. Os previews e os testes apontam para a homologação da Machine (`api-vendas.taximachine.com.br`, onde nada é chamado de verdade) quando houver login de homologação; produção usa a API real.
+- **D11 · Cliente vê só a situação e o link.** A página `/pedido/[code]` mostra a situação da entrega e o link de rastreio da Juma, sem nome, telefone, placa ou veículo do entregador (escolha do Leonardo, 2026-12-07).
 
 ---
 
@@ -53,7 +54,7 @@ A API da Juma (plataforma Machine, **Entregas v2**) já permite abrir a entrega 
 
 **User Story**: Como atendente, quero chamar o motoboy da Juma direto do pedido, para não digitar o endereço de novo em outro sistema.
 
-1. WHEN abro um pedido que se encaixa em D1 e D2 THEN SHALL ver o botão "Chamar entregador" com o resumo do que vai para a Juma (loja de partida, endereço do cliente, categoria, taxa cobrada do cliente).
+1. WHEN abro um pedido em `pronto` que se encaixa em D1 THEN SHALL ver o botão "Chamar entregador" com o resumo do que vai para a Juma (loja de partida, endereço do cliente, categoria, taxa cobrada do cliente).
 2. WHEN clico em "Chamar entregador" THEN o servidor SHALL abrir a entrega na Juma com os dados de D4 e gravar a chamada com o número da Juma (`id_mch`), quem chamou e quando.
 3. WHEN a Juma abre a entrega THEN o painel SHALL mostrar "Procurando entregador" e o botão SHALL sumir (D6).
 4. WHEN a Juma recusa (erro de validação, sem motoboy por perto, fora da área, sem tarifa) THEN o painel SHALL mostrar o motivo em português para a equipe, com a mensagem da Juma, e o botão SHALL continuar disponível.
@@ -61,7 +62,7 @@ A API da Juma (plataforma Machine, **Entregas v2**) já permite abrir a entrega 
 6. WHEN o pedido não tem loja configurada para a Juma (sem endereço ou categoria) ou o servidor não tem as chaves THEN o botão SHALL aparecer desabilitado com o motivo.
 7. WHEN a chamada é registrada THEN a linha do tempo do pedido no painel SHALL ganhar "Entregador chamado (Juma nº 140) por Fulana".
 
-**Independent Test**: na homologação, chamar o entregador de um pedido de delivery confirmado e ver a chamada no painel e na Juma com o endereço e o telefone do cliente; clicar duas vezes rápido e ver uma chamada só.
+**Independent Test**: na homologação, chamar o entregador de um pedido de delivery pronto e ver a chamada no painel e na Juma com o endereço e o telefone do cliente; clicar duas vezes rápido e ver uma chamada só.
 
 ### P1: Acompanhar a entrega no painel ⭐ MVP
 
@@ -105,7 +106,7 @@ Situações da Juma no painel:
 
 1. WHEN abro `/pedido/[code]` e a entrega está ativa THEN SHALL ver a situação em linguagem de cliente ("Procurando entregador", "Entregador a caminho da loja", "Saiu para entrega", "Entregue") e o botão "Acompanhar entrega" com o link de rastreio da Juma.
 2. WHEN a entrega foi cancelada ou não atendida THEN a página SHALL não mostrar nada da Juma (o pedido continua com o status normal).
-3. WHEN vejo a página THEN SHALL ver só o primeiro nome do entregador e o veículo, nunca o telefone, CPF nem a placa completa.
+3. WHEN vejo a página THEN SHALL ver só a situação e o link de rastreio (D11), nunca nome, telefone, placa ou veículo do entregador.
 
 ### P2: Custo real da entrega
 
@@ -148,12 +149,7 @@ Situações da Juma no painel:
 - O valor final pode ser diferente da estimativa? Em quais casos (espera, km a mais)?
 - Pergunta ainda aberta da etapa 11: cada loja (cada CNPJ) precisa de cadastro próprio? Se sim, as faturas da Juma saem por loja e o design ganha um login por loja.
 
-**Para o Leonardo:**
-
-- D2: o botão já aparece em "confirmado" ou só em "pronto"?
-- D3: pedido online não pago deve bloquear a chamada em vez de só avisar?
-- D7: prefere que o pedido vire `entregue` sozinho quando a Juma finaliza?
-- P2 do cliente: mostrar o primeiro nome do entregador e o veículo, ou só a situação e o link?
+**Respondidas pelo Leonardo (2026-12-07):** botão só em `pronto` (D2); pagamento online não confirmado só avisa (D3); status do pedido manual (D7); cliente vê só situação e link (D11).
 
 ---
 
@@ -163,7 +159,7 @@ Situações da Juma no painel:
 - [ ] Clique duplo ou duas abas abrem uma entrega só.
 - [ ] Situação, entregador e link de rastreio aparecem no painel e atualizam sem recarregar a página.
 - [ ] Cancelar o entregador cancela na Juma e libera chamar de novo.
-- [ ] Encomenda com entrega (carro próprio) e pedidos de retirada não mostram o botão.
+- [ ] Encomenda com entrega (carro próprio), pedidos de retirada e pedidos fora de `pronto` não mostram o botão.
 - [ ] Atendente da Loja 2 não chama nem cancela entregador de pedido da Loja 1.
 - [ ] Nenhuma credencial da Juma aparece no bundle do navegador; CPF do entregador não é gravado.
 - [ ] `lint`, `typecheck`, `test`, `test:integration` e `build` passando.

@@ -153,7 +153,7 @@ Uma chamada ativa por pedido (índice único no banco). Com chamada ativa, o end
 | `MACHINE_API_KEY`, `MACHINE_USERNAME`, `MACHINE_PASSWORD` | Chave (`api-key`) e login (Basic) da empresa na Juma. Já usadas na etapa 11. |
 | `MACHINE_WEBHOOK_TOKEN` | Texto aleatório (`openssl rand -hex 24`). A URL cadastrada na Juma leva `?t=<token>`; sem ele a rota recusa. Vazio: a rota aceita sem token. |
 | `MACHINE_WEBHOOK_SIGNATURE` | `enforce` recusa aviso com `Signature-V2` errada ou ausente. Vazio: só registra no log se bateu. Ligar só depois de ver no log que os eventos reais batem. |
-| `MACHINE_PAYMENT_METHOD` | Etapa 15: `forma_pagamento` da corrida (`D`, `B`, `C`, `X`, `P`, `H`, `F` ou `R`). `F` (Faturado), confirmada com a Juma. Só pôr na Vercel depois de resolver o `empresa_id` (abaixo). Sem ela, o painel mostra que chamar pelo painel ainda não está ligado e o resto funciona. |
+| `MACHINE_PAYMENT_METHOD` | Etapa 15: `forma_pagamento` da corrida (`D`, `B`, `C`, `X`, `P`, `H`, `F` ou `R`). `F` (Faturado), confirmada com a Juma. Pôr na Vercel quando o primeiro teste estiver combinado com a Juma. Sem ela, o painel mostra que chamar pelo painel ainda não está ligado e o resto funciona. |
 
 Cada loja precisa do endereço em campos (rua, número, bairro) e da categoria da Juma em **Painel → Lojas → (loja)**. Sem isso, o painel avisa antes do clique e o banco recusa (`CK052`).
 
@@ -173,16 +173,14 @@ Cada loja precisa do endereço em campos (rua, número, bairro) e da categoria d
 Rota: `POST /api/webhooks/juma`. Ligar só com o ok do Leonardo:
 
 1. Gere o token e ponha `MACHINE_WEBHOOK_TOKEN` na Vercel (produção) e no `.env.local`; reimplante.
-2. `npm run juma:webhook -- register` cadastra `NEXT_PUBLIC_SITE_URL/api/webhooks/juma?t=<token>` como webhook de `status` (ou passe a URL: `npm run juma:webhook -- register https://…`). Usuário central da Juma precisa de `solicitante` ou `corrida` no fim.
-3. Confira com `npm run juma:webhook -- list` e `npm run juma:webhook -- status <id>` (ativo, bloqueado temporária ou definitivamente). Para tirar: `npm run juma:webhook -- delete <id>`.
+2. `NEXT_PUBLIC_SITE_URL=https://www.cake67.com.br npm run juma:webhook -- register solicitante` cadastra `https://www.cake67.com.br/api/webhooks/juma?t=<token>` como webhook de `status`. O `solicitante` só está ali porque o esquema da API exige o campo de todos; para o usuário "empresa" da Cake 67, a Juma troca pela própria empresa.
+3. Confira com `npm run juma:webhook -- list`: o webhook deve aparecer **sem** `(solicitante)` no fim, porque a Juma não devolve o responsável para usuário "empresa". Se aparecer `(solicitante)`, apague na hora com `delete <id>`: seria um webhook da central inteira. Depois, confira a situação com `npm run juma:webhook -- status <id>` (ativo, bloqueado temporária ou definitivamente). Para tirar: `npm run juma:webhook -- delete <id>`.
 4. Nos logs da Vercel, cada aviso aparece como `juma webhook <id> <status>: refreshed|closed|unknown (signature raw|reserialized|mismatch|missing)`. Se for sempre `raw` ou `reserialized`, ligue `MACHINE_WEBHOOK_SIGNATURE=enforce`.
 
 Sem o webhook, nada muda: a situação vem pela consulta de 30 s.
 
 ### Falta confirmar com a Juma
 
-- O `empresa_id` da Cake 67, ou um usuário "empresa": o login atual não é "empresa", e a documentação só dispensa `empresa_id` ao abrir entrega para usuário "empresa".
-- Um usuário "empresa" da Cake 67 para o webhook de status. O login atual não é "empresa": o cadastro pede `responsavel`, e com `solicitante` ou `corrida` o webhook seria da central inteira (entregas de outros clientes da Juma). Não cadastrar assim sem a Juma confirmar o escopo.
 - Qual mensagem entra no HMAC do `Signature-V2` no webhook de status (no de posição é o corpo inteiro).
 - Valor da taxa de cancelamento depois do aceite.
 - Se cada loja precisa de cadastro próprio.

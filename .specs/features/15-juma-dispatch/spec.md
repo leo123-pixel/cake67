@@ -142,11 +142,11 @@ Situações da Juma no painel:
 **Para a Juma:**
 
 - Qual `forma_pagamento` usar quando a empresa paga a corrida (D5)? "F" (Faturado) está habilitado para a Cake 67?
-- Existe webhook (ou URL de retorno) para mudança de situação das **entregas**? A referência de webhooks da Machine parece ser de corridas (D8).
-- Há cobrança por cancelamento depois do aceite? Quanto?
-- O que significa cada `motivo_id` de cancelamento (1, 2, 6, 12, 18, 32 a 41)? A lista precisa estar em português no painel.
+- Como cadastrar o webhook de status para as **entregas** e como montar a assinatura `Signature-V2` (HMAC-SHA-512)? A documentação cita os dois, mas não mostra o cadastro nem a conta da assinatura (D8).
+- Quanto custa cancelar depois do aceite? A documentação tem a ocorrência "taxa de cancelamento cobrada", mas não o valor.
+- ~~Significado dos `motivo_id`~~: está na documentação (T1, 2026-12-07).
 - Existe login de homologação para a Cake 67 (`api-vendas.taximachine.com.br`)? Na etapa 11 a resposta foi que não, mas a etapa 11 só fazia consultas; esta abre entregas reais.
-- O valor final pode ser diferente da estimativa? Em quais casos (espera, km a mais)?
+- O valor final pode ser diferente da estimativa? Em quais casos (espera, km a mais)? `estimated_value` e `final_value` estão em reais?
 - Pergunta ainda aberta da etapa 11: cada loja (cada CNPJ) precisa de cadastro próprio? Se sim, as faturas da Juma saem por loja e o design ganha um login por loja.
 
 **Respondidas pelo Leonardo (2026-12-07):** botão só em `pronto` (D2); pagamento online não confirmado só avisa (D3); status do pedido manual (D7); cliente vê só situação e link (D11).
@@ -168,6 +168,6 @@ Situações da Juma no painel:
 
 ## Referências
 
-- Machine, Entregas v2: abrir entrega (`/pages/v2/entregas/endpoint/post.md`), status (`get-status.md`), detalhes (`get-detalhes.md`), cancelar (`post-cancelar.md`) em https://docs.machine.global. Ainda não lidos: links de rastreio, posição do condutor, limites de chamadas (`rate-limit.md`) e webhooks (`/pages/v2/referencia/webhooks/sobre.md`).
+- Machine, Entregas v2: abrir entrega (`/pages/v2/entregas/endpoint/post.md`), status (`get-status.md`), detalhes (`get-detalhes.md`), cancelar (`post-cancelar.md`) em https://docs.machine.global. Também lidos na T1: links de rastreio (`get-links-rastreio.md`), limites (`rate-limit.md`), changelog de Entregas e webhooks (`/pages/v2/referencia/webhooks/sobre.md`).
 - Etapa 11 (`.specs/features/11-delivery-fee/`): cliente `lib/delivery/machine.ts`, endereço e categoria por loja.
 - AD-020 (taxa da Juma), AD-021 (pagamento online), AD-022 (delivery sempre com entrega), AD-023 (encomenda no carro próprio).

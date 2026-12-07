@@ -1,7 +1,7 @@
 # 15 · Chamar o entregador da Juma pelo painel — Design
 
 **Spec**: `.specs/features/15-juma-dispatch/spec.md`
-**Status**: Draft (2026-12-07)
+**Status**: Draft (2026-12-07; documentação da Machine conferida na T1)
 
 ## Visão geral
 
@@ -77,7 +77,7 @@ A migration só acrescenta coisas (tabela, enum, funções e um trigger de guard
 `security definer`, executa `authenticated`. Na mesma transação:
 
 1. `order_lock(p_order_id, 'pronto')`: trava o pedido, confere a loja (`42501`) e o status `pronto` (D2; `CK020` "Este pedido mudou", como nas outras ações). O botão só aparece em `pronto`, então outro status só chega aqui se o pedido mudou em outra aba.
-2. `fulfillment = 'entrega'` e `has_made_to_order = false` (D1), senão `CK051`.
+2. `fulfillment = 'entrega'`, `has_made_to_order = false` e `own_delivery = false` (D1), senão `CK051`. Pedido sem endereço em campos (anterior à etapa 11), `CK057`.
 3. Loja com rua, número, bairro e categoria, senão `CK052`.
 4. Chamada `incerta` existente: com `p_retry_uncertain`, vira `conferir`; sem, `CK053` ("Não sabemos se a Juma abriu a entrega").
 5. Outra chamada `abrindo` ou `ativa`: `CK054` ("O entregador já foi chamado"). O índice único cobre a corrida entre duas abas (`23505` vira `CK054` na action).
@@ -88,7 +88,7 @@ O aviso de pagamento online não confirmado (D3) fica na action, não no banco: 
 
 ### `courier_call_record(p_call_id uuid, p_patch jsonb)`
 
-`security definer`, executa **só `service_role`**. Aplica os campos que vieram da Juma (estado, ids, status, entregador, link, valores, datas, erro, `checked_at`). Não deixa sair de um estado final (`recusada`, `finalizada`, `cancelada`, `nao_atendida`, `conferir`) a não ser `cancelada`/`nao_atendida`/`finalizada` → mesmo estado com dados novos. Grava `cancelled_by_user`/`cancelled_by_name` quando o patch traz `p_actor`.
+`security definer`, executa **só `service_role`**. Aplica os campos que vieram da Juma (estado, ids, status, entregador, link, valores, datas, erro, `checked_at`). Um estado final (`recusada`, `finalizada`, `cancelada`, `nao_atendida`, `conferir`) não muda para outro, e nada volta para `abrindo` (`CK058`); um estado final ainda pode receber dados novos (ex. valor final). Estados que só existem depois da resposta da Juma (`ativa`, `finalizada`, `cancelada`, `nao_atendida`) exigem `machine_id` (constraint). Grava `cancelled_by_user`/`cancelled_by_name` quando o patch traz `p_actor`.
 
 ### `courier_call_cancel_check(p_call_id uuid)`
 
@@ -115,8 +115,8 @@ Novas funções, no mesmo estilo das da etapa 11 (montagem e leitura puras, test
 | Abrir | `POST /entregas` | `success` + `data.id_mch` → aberta; 200 sem `id_mch` (`data.erros`/`data.mensagens`) → recusada; 400 `errors[]` → recusada (código 8 → tenta o próximo sufixo uma vez); 429 → espera (`Retry-After`); 500 código 0, timeout ou rede → **incerta** |
 | Situação | `GET /entregas/{id}/status` | `status`, `fase` |
 | Detalhes | `GET /entregas/{id}/detalhes` | `driver.name`, `driver.phone`, `vehicle_plate`, `vehicle_model`; `progress.accepted_at`, `progress.estimated_value`; `finished.finished_at`, `final_value`, `traveled_distance_km`; `cancellation[0]` (`cancelled_by_name`, `cancelled_reason`) |
-| Rastreio | `GET /entregas/{id}/links-rastreio` | formato a confirmar (T1) |
-| Cancelar | `POST /entregas/{id}/cancelar` `{ motivo_id }` | `success`; 400 com 151/97/102 → recusado, com a mensagem |
+| Rastreio | `GET /entregas/{id}/links-rastreio` | `data[]`, um item por parada: `parada_id`, `link_rastreio`, `codigo_confirmacao` (ignorado). Uma parada só, então `data[0].link_rastreio`. A documentação não diz se o link expira |
+| Cancelar | `POST /entregas/{id}/cancelar` `{ motivo_id }` | `success`; 400 com 151 (já encerrada), 97 (agrupada), 102 (motivo não vale para o status), 26 → recusado, com a mensagem |
 
 Corpo do `POST /entregas` (diferente da estimativa: a partida é um objeto e a parada usa sufixo `_parada`):
 
@@ -135,7 +135,8 @@ Corpo do `POST /entregas` (diferente da estimativa: a partida é um objeto e a p
 }
 ```
 
-- `call()` passa a devolver também o `Retry-After`.
+- `call()` passa a devolver também o `Retry-After`. Limite da Juma: 650 chamadas por minuto por chave no grupo `/entregas/*` (janela de 60 s); o freio de 30 s por chamada fica muito abaixo.
+- Valores (`estimated_value`, `final_value`) vêm como número decimal, em reais pelo que a documentação sugere (não está escrito): `Math.round(valor * 100)`, como na estimativa.
 - Erros da Juma: ramificar por `code`, nunca pela mensagem (a documentação avisa que o status HTTP da chave inválida varia).
 - Nada do `/detalhes` além das colunas acima é guardado: CPF e foto do comprovante (URL de 30 min) são descartados.
 
@@ -152,9 +153,9 @@ Sem `MACHINE_PAYMENT_METHOD`, o painel mostra "Forma de pagamento da Juma não c
 - `callCourier(orderId, { confirmUnpaid, retryUncertain })`: lê o pedido com a sessão; se pago online e não `pago`, sem `confirmUnpaid` → `{ needsConfirm: "unpaid" }` (D3). Chama `courier_call_begin` com a sessão, depois a Juma, e grava com `courier_call_record` (service role). Logo depois de aberta, faz uma primeira atualização (status + detalhes + rastreio).
 - `refreshCourierCall(callId, { force })`: se `checked_at` tem menos de 30 s e não é `force`, não faz nada. Senão `GET status`; quando o status mudou ou faltam dados, também `detalhes`; com `tracking_url` vazio e chamada ativa, `links-rastreio`. Converte para o estado de `courier_call_state` e grava. Nunca lança: falha vira `error` e a última situação fica.
 - `cancelCourier(callId, { motivoId?, actor })`: `courier_call_cancel_check` com a sessão; antes do aceite usa `motivo_id` 10; depois exige o motivo escolhido. Chama a Juma e grava `cancelada` (ou `conferir` quando a Juma não confirma e o pedido está sendo cancelado).
-- `lib/delivery/courier-status.ts` (puro): mapa `status`/`fase` → rótulo do painel, `stage` do cliente e `courier_call_state` (tabela da spec); lista de motivos de cancelamento com o texto em português (a preencher quando a Juma explicar os códigos; até lá, "Motivo N").
+- `lib/delivery/courier-status.ts` (puro): mapa `status`/`fase` → rótulo do painel, `stage` do cliente e `courier_call_state` (tabela da spec); lista de motivos de cancelamento depois do aceite, com o texto da documentação: 2 Mudança de planos, 12 Condutor não está vindo, 34 Preciso alterar o endereço, 37 Condutor está demorando demais, 38 Condutor está parado, 39 Condutor pediu para eu cancelar, 40 Não consegui falar com o condutor, 41 Outro motivo (padrão). Os demais permitidos (1, 6, 18, 32, 33, 35, 36) são frases do ponto de vista do passageiro e ficam fora da lista. Antes do aceite a Juma só aceita o 10 ("Outros casos").
 
-Server Actions em `app/admin/(panel)/pedidos/actions.ts`: `callCourierAction`, `refreshCourierAction`, `cancelCourierAction`, e `cancelOrder` com o parâmetro `cancelCourier`. Erros `CK051`–`CK056` traduzidos como os outros (`CK020` e `42501` já têm texto).
+Server Actions em `app/admin/(panel)/pedidos/actions.ts`: `callCourierAction`, `refreshCourierAction`, `cancelCourierAction`, e `cancelOrder` com o parâmetro `cancelCourier`. Erros `CK051`–`CK058` traduzidos como os outros (`CK020` e `42501` já têm texto).
 
 ## Painel
 
@@ -170,6 +171,10 @@ Server Actions em `app/admin/(panel)/pedidos/actions.ts`: `callCourierAction`, `
 - **Linha do tempo do pedido**: junta `order_events` com as chamadas (chamado por, aceito, finalizado, cancelado por), ordenado por data, sem nova tabela de eventos.
 - **Lista de pedidos**: selo com a situação da última chamada nos pedidos de entrega pela Juma (sem chamada, procurando, a caminho, entregue, não atendida). Lido da tabela, sem chamar a Juma.
 - **Custo (P2)**: no pedido, "Cobrado do cliente: R$ X · Juma: R$ Y"; no CSV, "Entrega Juma (valor final)" e "Diferença", da última chamada `finalizada`.
+
+## Webhook de status (depois)
+
+A Machine tem um webhook de status (`event_type` `STATUS`/`OCCURRENCE`, `request_id`, `status_code`, `source_event_id` para não repetir, entrega "pelo menos uma vez"), assinado com HMAC-SHA-512 no cabeçalho `Signature-V2` a partir da chave da API. A documentação não mostra como montar a assinatura nem como cadastrar o webhook. Sem isso não dá para confiar no corpo, então esta etapa fica com a consulta. Quando a Juma explicar, entra uma rota `POST /api/webhooks/juma` que confere a assinatura e chama `refreshCourierCall(force)` (o corpo só serve de aviso, como na InfinitePay), sem mudar o resto. A ocorrência `CF` (`CANCELLATION_FEE_CHARGED`) confirma que existe taxa de cancelamento.
 
 ## Site · `/pedido/[code]`
 

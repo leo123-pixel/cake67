@@ -1,12 +1,12 @@
 # 15 · Chamar o entregador da Juma pelo painel — Tasks
 
 **Design**: `.specs/features/15-juma-dispatch/design.md`
-**Status**: Planned (2026-12-07)
+**Status**: In Progress (2026-12-07)
 
 | Tarefa | Status | Notas |
 |---|---|---|
-| T1 Ler o resto da documentação da Machine | ⏳ | `links-rastreio` (formato da resposta), `rate-limit.md`, changelog de Entregas v2 e `referencia/webhooks/sobre.md` (se cobre entregas). Ajustar o design se algo mudar. Não depende da Juma |
-| T2 Migration `20261207000100_courier_calls.sql` | ⏳ | enum, tabela, índice único parcial, RLS e GRANTs, `courier_call_begin`, `courier_call_record`, `courier_call_cancel_check`, `courier_stage`, `get_order_courier`, trigger `guard_courier_call`. Validar num Postgres local com todas as migrations + seed (como na etapa 11) e ensaiar no projeto dentro de um bloco desfeito antes de aplicar |
+| T1 Ler o resto da documentação da Machine | ✅ | Rastreio: `data[]` por parada com `link_rastreio`. Limite: 650/min por chave em `/entregas/*`. Motivos de cancelamento com texto (lista do painel no design). Existe webhook de status assinado (`Signature-V2`, HMAC-SHA-512), mas sem cadastro nem conta da assinatura na documentação: fica a consulta, webhook depois (design). Há taxa de cancelamento (ocorrência `CF`), valor não documentado |
+| T2 Migration `20261207000100_courier_calls.sql` | ✅ escrita / ⏳ projeto | enum, tabela, índice único parcial, RLS e GRANTs, `courier_call_begin`, `courier_call_record`, `courier_call_cancel_check`, `courier_stage`, `get_order_courier`, trigger `guard_courier_call`; erros `CK051`–`CK058`. **Validada num Postgres 16 local** (L-023, 2026-12-07): todas as migrations + seed aplicam; roteiro passou com recusa fora de `pronto` (`CK020`), retirada e encomenda (`CK051`), pedido sem endereço em campos (`CK057`), outra loja (`42501`), segunda chamada (`CK054`), equipe e anon sem escrita na tabela nem em `courier_call_record`, anon sem leitura, outra loja não vê a chamada, cancelar em `abrindo` (`CK055`), cliente sem dados do entregador, guarda de endereço (`CK056`) e liberada depois, estado final não reabre (`CK058`), `ativa` sem id da Juma (constraint), `incerta` sem e com nova chamada (`CK053` → `conferir`, sufixos `-2` e `-3`), finalizada vista como "entregue" sem link. Falta: ensaio no projeto num bloco desfeito e aplicar (antes do deploy) |
 | T3 `lib/database.types.ts` à mão | ⏳ | tabela, enum e as cinco funções |
 | T4 `lib/delivery/machine.ts`: abrir, situação, detalhes, rastreio, cancelar | ⏳ | funções puras de montagem e leitura; `call()` com `Retry-After`; `MACHINE_PAYMENT_METHOD` em `readMachineConfig` (opcional, validada) e no `.env.example` |
 | T5 `lib/delivery/courier-status.ts` | ⏳ | mapa de status/fase → rótulo do painel, `stage` do cliente e estado; motivos de cancelamento ("Motivo N" até a Juma explicar) |

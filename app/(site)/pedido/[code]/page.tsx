@@ -4,12 +4,19 @@ import { notFound } from "next/navigation";
 import { OrderTimeline } from "@/components/site/order-timeline";
 import { PayButton } from "@/components/site/pay-button";
 import { PaymentPoll } from "@/components/site/payment-poll";
+import { refreshCourierForCustomer } from "@/lib/delivery/courier";
+import {
+  CUSTOMER_STAGE_LABELS,
+  CUSTOMER_STAGE_TEXT,
+  CUSTOMER_STAGES,
+  type CustomerCourier,
+} from "@/lib/delivery/courier-status";
 import { formatBRL } from "@/lib/money";
 import { describeMethod, describePaid } from "@/lib/payments/labels";
 import { onlinePaymentReady } from "@/lib/payments/server";
 import { publicStatus } from "@/lib/order-status";
 import { buildTimeline } from "@/lib/order-timeline";
-import { getOrderPublic, getPublicSettings, type LinkedOrder } from "@/lib/storefront";
+import { getOrderCourier, getOrderPublic, getPublicSettings, type LinkedOrder } from "@/lib/storefront";
 import { formatDateTime } from "@/lib/datetime";
 import {
   describeConfirmedFulfillment,
@@ -57,6 +64,50 @@ function LinkedPart({ order, paidTogether }: { order: LinkedOrder; paidTogether:
   );
 }
 
+// Stage 15 (D11): where the Juma courier is, in the customer's words, and the
+// tracking link. No driver data. Like the timeline, it does not update by itself.
+function CourierStatus({ courier }: { courier: CustomerCourier }) {
+  const current = CUSTOMER_STAGES.indexOf(courier.stage);
+  return (
+    <section className="space-y-4 rounded-3xl border border-olive/30 bg-white p-5">
+      <p className="text-xs font-medium tracking-[0.32em] text-raspberry uppercase">Entrega</p>
+      <ol className="space-y-2">
+        {CUSTOMER_STAGES.map((stage, index) => (
+          <li
+            key={stage}
+            aria-current={index === current ? "step" : undefined}
+            className={`flex items-center gap-3 text-sm ${index > current ? "text-cocoa-soft" : ""} ${index === current ? "font-medium text-olive-dark" : ""}`}
+          >
+            <span
+              aria-hidden
+              className={`size-3 shrink-0 rounded-full ${index <= current ? "bg-olive" : "border border-cocoa/30"}`}
+            />
+            {CUSTOMER_STAGE_LABELS[stage]}
+          </li>
+        ))}
+      </ol>
+      {courier.trackingUrl && (
+        <a href={courier.trackingUrl} target="_blank" rel="noopener noreferrer" className="btn w-full bg-olive text-linen hover:bg-olive-dark">
+          Acompanhar entrega
+        </a>
+      )}
+      <p className="text-xs text-cocoa-soft">
+        Atualizado em {formatDateTime(courier.updatedAt)}. Recarregue a página para ver a situação mais nova.
+      </p>
+    </section>
+  );
+}
+
+async function loadCourier(code: string, token: string): Promise<CustomerCourier | null> {
+  try {
+    // At most one round of questions to Juma every 30 s per call (D8).
+    await refreshCourierForCustomer(code, token);
+  } catch (error) {
+    console.error(`courier refresh ${code}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return getOrderCourier(code, token);
+}
+
 export const metadata: Metadata = { title: "Seu pedido", robots: { index: false, follow: false } };
 
 type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ t?: string; pagamento?: string }> };
@@ -74,8 +125,14 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const payable = order.status === "novo" && onlinePaymentReady(payment.handle);
   const confirming = payable && payment.status === "aguardando_pagamento" && pagamento === "retorno";
 
-  const settings = await getPublicSettings();
-  const status = publicStatus(order.status, order.fulfillment);
+  const jumaDelivery = order.fulfillment === "entrega" && !order.has_made_to_order && !order.own_delivery;
+  const [settings, courier] = await Promise.all([
+    getPublicSettings(),
+    jumaDelivery && order.status === "pronto" ? loadCourier(order.code, t ?? "") : null,
+  ]);
+  const status = courier
+    ? { title: CUSTOMER_STAGE_LABELS[courier.stage], text: CUSTOMER_STAGE_TEXT[courier.stage] }
+    : publicStatus(order.status, order.fulfillment);
   const statusText =
     order.status !== "novo"
       ? status.text
@@ -102,6 +159,8 @@ export default async function OrderPage({ params, searchParams }: Props) {
           <h1 className="text-4xl text-olive tabular-nums">{order.code}</h1>
           <p>{statusText}</p>
         </header>
+
+        {courier && <CourierStatus courier={courier} />}
 
         {(paid || review) && (
           <section role="status" className="space-y-1 rounded-3xl bg-olive/10 p-5">

@@ -8,7 +8,7 @@ import type { OrderItemSummary } from "@/lib/whatsapp";
 type Client = SupabaseClient<Database>;
 
 const LIST_COLUMNS =
-  "id, code, status, created_at, expires_at, customer_name, fulfillment, scheduled_for, subtotal_cents, total_cents, has_made_to_order, store_id, payment_status, checkout_id, own_delivery, store:stores(name)";
+  "id, code, status, created_at, expires_at, customer_name, fulfillment, scheduled_for, subtotal_cents, total_cents, has_made_to_order, store_id, payment_status, checkout_id, own_delivery, store:stores(name), courier_calls(attempt, state, juma_status)";
 
 // Overdue orders become "expirado" before any list is shown (SPEC §5.6).
 async function expireOverdue(supabase: Client) {
@@ -51,13 +51,15 @@ export type OrderListItem = Awaited<ReturnType<typeof listOrders>>[number];
 export async function getOrder(supabase: Client, id: string) {
   const { data, error } = await supabase
     .from("orders")
-    .select("*, store:stores(name, address), order_items(*), order_events(*), payment_events(id, source, kind, created_at)")
+    .select(
+      "*, store:stores(name, address, address_street, address_number, address_district, delivery_category_id), order_items(*), order_events(*), payment_events(id, source, kind, created_at), courier_calls(*)",
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not load order: ${error.message}`);
   if (!data) return null;
 
-  const { order_items, order_events, payment_events, ...order } = data;
+  const { order_items, order_events, payment_events, courier_calls, ...order } = data;
 
   // Stage 14 (AD-023): the other part of the checkout and the parts paid in
   // the same link. RLS hides parts of another store from an attendant.
@@ -86,6 +88,8 @@ export async function getOrder(supabase: Client, id: string) {
       .sort((a, b) => a.position - b.position)
       .map((item) => ({ ...item, name: item.name_snapshot, options: item.options as OrderItemSummary["options"] })),
     events: [...order_events].sort((a, b) => a.id - b.id),
+    // Stage 15: Juma courier calls, oldest attempt first.
+    courierCalls: [...courier_calls].sort((a, b) => a.attempt - b.attempt),
   };
 }
 

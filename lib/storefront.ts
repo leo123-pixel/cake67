@@ -1,5 +1,6 @@
 // Public queries for ordering (anon, no session). Prices shown here are for
 // display; the database recomputes everything when quoting and ordering.
+import { parseCustomerCourier, type CustomerCourier } from "@/lib/delivery/courier-status";
 import { productImageUrl } from "@/lib/images";
 import type { OrderEvent } from "@/lib/order-timeline";
 import { toMenuPieces, type MenuPiece } from "@/lib/catalog";
@@ -286,6 +287,18 @@ const NO_PAYMENT: PublicPayment = {
   receipt_url: null,
   handle: null,
 };
+
+// Stage 15 (D11): the Juma courier of the order, as the customer sees it.
+export async function getOrderCourier(code: string, token: string): Promise<CustomerCourier | null> {
+  if (!/^C67-\d{6}$/.test(code) || !/^[0-9a-f]{32}$/.test(token)) return null;
+  const supabase = await createPublicClient();
+  const { data, error } = await supabase.rpc("get_order_courier", { p_code: code, p_token: token });
+  if (error) {
+    console.error(`get_order_courier: ${error.message}`);
+    return null;
+  }
+  return parseCustomerCourier(data);
+}
 
 export async function getOrderPublic(code: string, token: string): Promise<PublicOrder | null> {
   if (!/^C67-\d{6}$/.test(code) || !/^[0-9a-f]{32}$/.test(token)) return null;

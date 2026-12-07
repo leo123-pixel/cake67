@@ -4,13 +4,15 @@ const BOM = "﻿";
 const SEPARATOR = ";";
 // Excel runs cells starting with these as formulas (CSV injection).
 const FORMULA_START = /^[=+\-@\t\r]/;
+// A negative amount exactly as csvCents writes it ("-0,70") is a number, not a formula.
+const NEGATIVE_AMOUNT = /^-\d+,\d{2}$/;
 
 export type CsvValue = string | number | null | undefined;
 
 export function csvCell(value: CsvValue): string {
   if (value === null || value === undefined) return "";
   let text = String(value);
-  if (typeof value === "string" && FORMULA_START.test(text)) text = `'${text}`;
+  if (typeof value === "string" && FORMULA_START.test(text) && !NEGATIVE_AMOUNT.test(text)) text = `'${text}`;
   return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

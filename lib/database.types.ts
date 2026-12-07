@@ -105,6 +105,67 @@ export type Database = {
           },
         ];
       };
+      // stage 15: staff reads (RLS by order); only the service role writes,
+      // through courier_call_begin / courier_call_record.
+      courier_calls: {
+        Row: {
+          id: string;
+          order_id: string;
+          store_id: string;
+          attempt: number;
+          external_id: string;
+          machine_id: string | null;
+          state: Database["public"]["Enums"]["courier_call_state"];
+          juma_status: string | null;
+          juma_phase: string | null;
+          driver_name: string | null;
+          driver_phone: string | null;
+          vehicle_plate: string | null;
+          vehicle_model: string | null;
+          tracking_url: string | null;
+          estimated_cents: number | null;
+          final_cents: number | null;
+          final_km: number | null;
+          cancelled_by: "loja" | "entregador" | "juma" | null;
+          cancel_reason: string | null;
+          error: string | null;
+          requested_by: string | null;
+          requested_by_name: string;
+          cancelled_by_user: string | null;
+          cancelled_by_name: string | null;
+          requested_at: string;
+          accepted_at: string | null;
+          finished_at: string | null;
+          cancelled_at: string | null;
+          checked_at: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          order_id: string;
+          store_id: string;
+          attempt: number;
+          external_id: string;
+          state?: Database["public"]["Enums"]["courier_call_state"];
+          requested_by_name: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["courier_calls"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "courier_calls_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "courier_calls_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "stores";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       categories: {
         Row: {
           id: string;
@@ -758,6 +819,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      // stage 15
+      courier_call_begin: { Args: { p_order_id: string; p_retry_uncertain?: boolean }; Returns: Json };
+      courier_call_cancel_check: { Args: { p_call_id: string }; Returns: Json };
+      get_order_courier: { Args: { p_code: string; p_token: string }; Returns: Json };
+      // stage 15 (service role only)
+      courier_call_record: {
+        Args: { p_call_id: string; p_patch: Json };
+        Returns: Database["public"]["Tables"]["courier_calls"]["Row"];
+      };
     };
     Enums: {
       category_kind: "vitrine" | "encomenda" | "delivery";
@@ -777,6 +847,15 @@ export type Database = {
       highlight_slot: "bolo_do_mes" | "combo_semana" | "banner";
       delivery_quote_status: "ok" | "falhou";
       online_payment_status: "aguardando_pagamento" | "pago" | "expirado" | "cancelado" | "conferir";
+      courier_call_state:
+        | "abrindo"
+        | "incerta"
+        | "ativa"
+        | "recusada"
+        | "finalizada"
+        | "cancelada"
+        | "nao_atendida"
+        | "conferir";
     };
     CompositeTypes: {
       [_ in never]: never;

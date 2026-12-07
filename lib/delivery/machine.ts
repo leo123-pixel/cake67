@@ -62,6 +62,17 @@ export function estimateBody(from: DeliveryAddress, to: DeliveryAddress, categor
   };
 }
 
+// Stage 15: forma_pagamento of the ride (D5). The company pays Juma, so the
+// code comes from the server, never from the browser; without it the panel
+// keeps "Chamar entregador" disabled.
+export const PAYMENT_METHODS = ["D", "B", "C", "X", "P", "H", "F", "R"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export function readPaymentMethod(env: Env = process.env): PaymentMethod | null {
+  const value = env.MACHINE_PAYMENT_METHOD?.trim().toUpperCase();
+  return (PAYMENT_METHODS as readonly string[]).includes(value ?? "") ? (value as PaymentMethod) : null;
+}
+
 function describeErrors(body: unknown, status: number): string {
   const errors = (body as { errors?: unknown } | null)?.errors;
   if (Array.isArray(errors) && errors.length) {
@@ -110,11 +121,14 @@ export function parseCategories(status: number, body: unknown): CategoriesResult
 
 type Fetch = typeof fetch;
 
-async function call(fetchImpl: Fetch, url: string, init: RequestInit): Promise<{ status: number; body: unknown } | { error: string }> {
+type Reply = { status: number; body: unknown; retryAfter: number | null };
+
+async function call(fetchImpl: Fetch, url: string, init: RequestInit): Promise<Reply | { error: string }> {
   try {
     const response = await fetchImpl(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
     const body: unknown = await response.json().catch(() => null);
-    return { status: response.status, body };
+    const retry = Number(response.headers.get("retry-after"));
+    return { status: response.status, body, retryAfter: Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : null };
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     return { error: name === "TimeoutError" || name === "AbortError" ? "timeout" : `network: ${String(error).slice(0, 200)}` };
@@ -145,4 +159,246 @@ export async function listCategories(config: MachineConfig, fetchImpl: Fetch = f
   });
   if ("error" in result) return { ok: false, error: result.error };
   return parseCategories(result.status, result.body);
+}
+
+// --- stage 15: open, follow and cancel a delivery --------------------------------
+
+export type DispatchInput = {
+  paymentMethod: PaymentMethod;
+  categoryId: string;
+  from: DeliveryAddress;
+  to: DeliveryAddress & { complement: string | null; reference: string | null };
+  customer: { name: string; phone: string };
+  orderCode: string;
+  externalId: string;
+};
+
+// Juma wants a national phone ("67999990001"); orders keep "5567999990001".
+export function jumaPhone(whatsapp: string): string {
+  const digits = whatsapp.replace(/\D/g, "");
+  return digits.length >= 12 && digits.startsWith("55") ? digits.slice(2) : digits;
+}
+
+// POST /entregas: unlike the estimate, the start is an object and the stop
+// fields end in _parada (docs, "Abrir entrega").
+export function dispatchBody(input: DispatchInput) {
+  const stop: Record<string, string> = {
+    endereco_parada: `${input.to.street}, ${input.to.number}`,
+    bairro_parada: input.to.district,
+    cidade_parada: CITY,
+    estado_parada: STATE,
+    nome_cliente_parada: input.customer.name.slice(0, 80),
+    telefone_cliente_parada: jumaPhone(input.customer.phone),
+    observacao_parada: `Pedido ${input.orderCode}`,
+    id_externo: input.externalId,
+  };
+  if (input.to.complement) stop.complemento_parada = input.to.complement;
+  if (input.to.reference) stop.referencia_parada = input.to.reference;
+  return {
+    forma_pagamento: input.paymentMethod,
+    categoria_id: Number(input.categoryId),
+    partida: {
+      endereco: `${input.from.street}, ${input.from.number}`,
+      bairro: input.from.district,
+      cidade: CITY,
+      estado: STATE,
+    },
+    paradas: [stop],
+    retorno: false,
+  };
+}
+
+export type OpenResult =
+  | { kind: "opened"; machineId: string }
+  // Juma said no: nothing was opened, the team may try again.
+  | { kind: "refused"; error: string }
+  // id_externo already used in the central (code 8): try the next suffix.
+  | { kind: "duplicate"; error: string }
+  // 429: nothing was opened; wait.
+  | { kind: "busy"; retryAfter: number | null }
+  // Timeout, network or 500 code 0: Juma may have opened it.
+  | { kind: "uncertain"; error: string };
+
+function errorCodes(body: unknown): string[] {
+  const errors = (body as { errors?: unknown } | null)?.errors;
+  return Array.isArray(errors) ? errors.map((e) => String((e as { code?: unknown }).code ?? "")) : [];
+}
+
+export function parseOpen(status: number, body: unknown, retryAfter: number | null = null): OpenResult {
+  if (status === 429) return { kind: "busy", retryAfter };
+  const data = (body as { success?: unknown; data?: Record<string, unknown> } | null) ?? null;
+  if (status === 200 && data?.success === true) {
+    const id = String(data.data?.id_mch ?? "");
+    if (/^\d{1,20}$/.test(id)) return { kind: "opened", machineId: id };
+    // Refused with 200: data.erros (strings) or data.mensagens, and no id_mch.
+    const erros = data.data?.erros;
+    const text = Array.isArray(erros) ? erros.map(String).join("; ") : String(data.data?.mensagens ?? "sem id_mch");
+    return { kind: "refused", error: text.slice(0, 500) };
+  }
+  const codes = errorCodes(body);
+  if (status >= 500 || (codes.length > 0 && codes.every((code) => code === "0"))) {
+    return { kind: "uncertain", error: describeErrors(body, status) };
+  }
+  if (codes.includes("8")) return { kind: "duplicate", error: describeErrors(body, status) };
+  return { kind: "refused", error: describeErrors(body, status) };
+}
+
+export type StatusResult =
+  | { ok: true; status: string; phase: string | null }
+  | { ok: false; error: string; retryAfter: number | null };
+
+export function parseStatus(status: number, body: unknown, retryAfter: number | null = null): StatusResult {
+  const data = (body as { success?: unknown; data?: Record<string, unknown> } | null) ?? null;
+  const code = data?.data?.status;
+  if (status !== 200 || data?.success !== true || typeof code !== "string" || !/^[A-Z]{1,4}$/.test(code)) {
+    return { ok: false, error: status === 429 ? "HTTP 429" : describeErrors(body, status), retryAfter };
+  }
+  const phase = data.data?.fase;
+  return { ok: true, status: code, phase: typeof phase === "string" && phase.length <= 40 ? phase : null };
+}
+
+export type CancelledBy = "loja" | "entregador" | "juma";
+
+export type Details = {
+  driver: { name: string | null; phone: string | null; plate: string | null; model: string | null } | null;
+  acceptedAt: string | null;
+  estimatedCents: number | null;
+  finishedAt: string | null;
+  finalCents: number | null;
+  finalKm: number | null;
+  cancellation: { by: CancelledBy; reason: string | null; at: string | null } | null;
+};
+
+export type DetailsResult = ({ ok: true } & Details) | { ok: false; error: string };
+
+function text(value: unknown, max: number): string | null {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+}
+
+function instant(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
+// Values come as decimal numbers (reais, by the examples).
+function cents(value: unknown): number | null {
+  const number = Number(value);
+  if (value === null || value === undefined || value === "" || !Number.isFinite(number)) return null;
+  const result = Math.round(number * 100);
+  return result >= 0 && result <= 100000 ? result : null;
+}
+
+function cancelledBy(name: unknown): CancelledBy {
+  // CLIENT and COMPANY are us (the company that asked for the delivery).
+  if (name === "CLIENT" || name === "COMPANY") return "loja";
+  if (name === "DRIVER") return "entregador";
+  return "juma";
+}
+
+// GET /entregas/{id}/detalhes. Only what the panel shows is kept: the CPF and
+// the proof photo (30-minute URL) are dropped here (spec 15, edge cases).
+export function parseDetails(status: number, body: unknown): DetailsResult {
+  const data = (body as { success?: unknown; data?: Record<string, unknown> } | null) ?? null;
+  if (status !== 200 || data?.success !== true || !data.data) return { ok: false, error: describeErrors(body, status) };
+  const d = data.data;
+  const driver = (d.driver ?? null) as Record<string, unknown> | null;
+  const progress = (d.progress ?? {}) as Record<string, unknown>;
+  const finished = (d.finished ?? null) as Record<string, unknown> | null;
+  const cancellations = Array.isArray(d.cancellation) ? d.cancellation : [];
+  const lastCancel = (cancellations[cancellations.length - 1] ?? null) as Record<string, unknown> | null;
+  const km = Number(finished?.traveled_distance_km ?? finished?.finalized_distance_km);
+
+  return {
+    ok: true,
+    driver:
+      driver && typeof driver === "object"
+        ? {
+            name: text(driver.name, 120),
+            phone: text(driver.phone, 30),
+            plate: text(driver.vehicle_plate, 12),
+            model: text(driver.vehicle_model, 80),
+          }
+        : null,
+    acceptedAt: instant(progress.accepted_at),
+    estimatedCents: cents(progress.estimated_value),
+    finishedAt: instant(finished?.finished_at),
+    finalCents: cents(finished?.final_value),
+    finalKm: finished && Number.isFinite(km) && km >= 0 ? Math.round(km * 100) / 100 : null,
+    cancellation: lastCancel
+      ? {
+          by: cancelledBy(lastCancel.cancelled_by_name),
+          reason: text(lastCancel.cancelled_reason, 200),
+          at: instant(lastCancel.cancelled_at),
+        }
+      : null,
+  };
+}
+
+// GET /entregas/{id}/links-rastreio: one link per stop; ours have one stop.
+export function parseTrackingLink(status: number, body: unknown): string | null {
+  const data = (body as { success?: unknown; data?: unknown } | null) ?? null;
+  if (status !== 200 || data?.success !== true || !Array.isArray(data.data)) return null;
+  const link = (data.data[0] as { link_rastreio?: unknown } | undefined)?.link_rastreio;
+  return typeof link === "string" && /^https:\/\/\S+$/.test(link) && link.length <= 500 ? link : null;
+}
+
+export type CancelResult = { ok: true } | { ok: false; code: string | null; error: string };
+
+export function parseCancel(status: number, body: unknown): CancelResult {
+  const data = (body as { success?: unknown } | null) ?? null;
+  if (status === 200 && data?.success === true) return { ok: true };
+  return { ok: false, code: errorCodes(body)[0] ?? (status === 429 ? "429" : null), error: describeErrors(body, status) };
+}
+
+export async function openDelivery(config: MachineConfig, input: DispatchInput, fetchImpl: Fetch = fetch): Promise<OpenResult> {
+  const result = await call(fetchImpl, `${config.url}/entregas`, {
+    method: "POST",
+    headers: machineHeaders(config),
+    body: JSON.stringify(dispatchBody(input)),
+  });
+  // No answer: Juma may have opened it (docs: a timeout after 5 s may have completed).
+  if ("error" in result) return { kind: "uncertain", error: result.error };
+  return parseOpen(result.status, result.body, result.retryAfter);
+}
+
+export async function getDeliveryStatus(config: MachineConfig, machineId: string, fetchImpl: Fetch = fetch): Promise<StatusResult> {
+  const result = await call(fetchImpl, `${config.url}/entregas/${encodeURIComponent(machineId)}/status`, {
+    method: "GET",
+    headers: machineHeaders(config),
+  });
+  if ("error" in result) return { ok: false, error: result.error, retryAfter: null };
+  return parseStatus(result.status, result.body, result.retryAfter);
+}
+
+export async function getDeliveryDetails(config: MachineConfig, machineId: string, fetchImpl: Fetch = fetch): Promise<DetailsResult> {
+  const result = await call(fetchImpl, `${config.url}/entregas/${encodeURIComponent(machineId)}/detalhes`, {
+    method: "GET",
+    headers: machineHeaders(config),
+  });
+  if ("error" in result) return { ok: false, error: result.error };
+  return parseDetails(result.status, result.body);
+}
+
+export async function getTrackingLink(config: MachineConfig, machineId: string, fetchImpl: Fetch = fetch): Promise<string | null> {
+  const result = await call(fetchImpl, `${config.url}/entregas/${encodeURIComponent(machineId)}/links-rastreio`, {
+    method: "GET",
+    headers: machineHeaders(config),
+  });
+  return "error" in result ? null : parseTrackingLink(result.status, result.body);
+}
+
+export async function cancelDelivery(
+  config: MachineConfig,
+  machineId: string,
+  reasonId: number,
+  fetchImpl: Fetch = fetch,
+): Promise<CancelResult> {
+  const result = await call(fetchImpl, `${config.url}/entregas/${encodeURIComponent(machineId)}/cancelar`, {
+    method: "POST",
+    headers: machineHeaders(config),
+    body: JSON.stringify({ motivo_id: reasonId }),
+  });
+  if ("error" in result) return { ok: false, code: null, error: result.error };
+  return parseCancel(result.status, result.body);
 }

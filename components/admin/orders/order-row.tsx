@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StatusBadge } from "@/components/admin/status-badge";
 import type { OrderListItem } from "@/lib/admin/orders";
 import { formatPickup, formatSince } from "@/lib/datetime";
+import { courierBadge, latestCall } from "@/lib/delivery/courier-status";
 import { formatBRL } from "@/lib/money";
 import { minutesLeft, STATUS_LABELS, STATUS_TONES } from "@/lib/order-status";
 import { PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES } from "@/lib/payments/labels";
@@ -12,6 +13,10 @@ export function OrderRow({ order, showStore }: { order: OrderListItem; showStore
   const left = order.status === "novo" ? minutesLeft(order.expires_at) : null;
   const when = order.scheduled_for ? formatPickup(order.scheduled_for) : "vitrine";
   const how = order.fulfillment === "entrega" ? (order.own_delivery ? "Entrega da loja" : "Entrega") : "Retirada";
+  // Stage 15: Juma deliveries show the courier; "Sem entregador" only while it matters (Pronto).
+  const juma = order.fulfillment === "entrega" && !order.has_made_to_order && !order.own_delivery;
+  const call = juma ? latestCall(order.courier_calls) : null;
+  const courier = call || (juma && order.status === "pronto") ? courierBadge(call) : null;
 
   return (
     <li>
@@ -29,6 +34,7 @@ export function OrderRow({ order, showStore }: { order: OrderListItem; showStore
               </StatusBadge>
             )}
             {order.checkout_id && <StatusBadge tone="gray">2 partes</StatusBadge>}
+            {courier && <StatusBadge tone={courier.tone}>{courier.label}</StatusBadge>}
             {left !== null && left < URGENT_MINUTES && (
               <StatusBadge tone="red">{left === 0 ? "expirando" : `expira em ${left} min`}</StatusBadge>
             )}

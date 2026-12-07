@@ -116,3 +116,58 @@ scripts/simulate-webhook.sh <id-do-pedido> <transaction_nsu> <slug> https://www.
 ```
 
 Os testes que não dependem da InfinitePay estão em `tests/unit/infinitepay.test.ts` e `tests/unit/payments-webhook.test.ts` (`npm run test`), e as regras no banco estão em `tests/integration/payments.test.ts` (`npm run test:integration`).
+
+## Entregas pela Juma
+
+A **Juma Entregas** roda na plataforma Machine (API v2, "Entregas"). O site usa a Juma em dois momentos:
+
+- **Etapa 11 (taxa):** no checkout, o servidor pede uma estimativa (`POST /entregas/estimativas`) da loja até o endereço do cliente e grava em `delivery_quotes`. O `create_order` lê a taxa pelo id; o navegador nunca manda valor.
+- **Etapa 15 (chamar o entregador, AD-030):** no painel, o pedido em **Pronto** ganha o bloco **Entregador Juma** com o botão **Chamar entregador**. Spec: `.specs/features/15-juma-dispatch/`.
+
+### Quais pedidos
+
+Só pedidos de entrega pela Juma: delivery ou vitrine com entrega. Ficam de fora a encomenda (vai no carro da loja, AD-023) e a retirada. O botão só aparece com o pedido em **Pronto**. O status do pedido continua manual: quando a Juma finaliza, a equipe marca **Entregue**.
+
+### Fluxo da chamada
+
+1. A equipe clica em **Chamar entregador**. Se o pagamento online ainda não foi confirmado, o painel avisa e pergunta de novo (não bloqueia).
+2. `courier_call_begin` (banco, sessão da equipe) confere loja, status, tipo de entrega, endereço em campos, loja configurada e se já existe chamada ativa. Grava a chamada em `courier_calls` como `abrindo` e devolve os dados que vão para a Juma, lidos do banco.
+3. O servidor abre a entrega em `POST /entregas` com o endereço da loja, o do cliente (rua, número, complemento, bairro, referência), nome e telefone do cliente e o código do pedido (`id_externo`: o código, ou `C67-000123-2` na segunda tentativa).
+4. A resposta é gravada com a service role (`courier_call_record`):
+   - `ativa`: a Juma abriu (`id_mch`);
+   - `recusada`: a Juma recusou, com o motivo;
+   - `incerta`: sem resposta clara (timeout ou erro 500). O painel pede para conferir no sistema da Juma antes de chamar de novo, para não vir dois entregadores.
+5. Com a aba do pedido aberta, o painel pergunta a situação a cada 30 s (`GET /entregas/{id}/status`, depois detalhes e link de rastreio quando algo muda). O servidor tem o mesmo freio de 30 s por chamada, então várias abas não multiplicam as perguntas.
+6. A página do cliente (`/pedido/<código>`) mostra só a etapa (procurando, a caminho da loja, saiu, entregue) e o botão **Acompanhar entrega** com o link da Juma. Ao abrir, ela pergunta à Juma com o mesmo freio. Nenhum dado do entregador aparece na página.
+7. **Cancelar entregador** (painel): antes do aceite a Juma só aceita o motivo 10; depois do aceite a equipe escolhe o motivo e o painel avisa que pode haver taxa. Ao cancelar o pedido, a caixa **Cancelar o entregador da Juma também** vem marcada. Se a Juma não confirmar o cancelamento, a chamada fica **Conferir na Juma**.
+
+Uma chamada ativa por pedido (índice único no banco). Com chamada ativa, o endereço e a loja do pedido não mudam (`CK056`).
+
+### Variáveis de ambiente (Vercel, só servidor)
+
+| Variável | Para quê |
+| --- | --- |
+| `MACHINE_API_URL` | Base da API. Produção: `https://api.taximachine.com.br/api/v2/integracao`. Homologação: `https://api-vendas.taximachine.com.br/api/v2/integracao`. |
+| `MACHINE_API_KEY`, `MACHINE_USERNAME`, `MACHINE_PASSWORD` | Chave (`api-key`) e login (Basic) da empresa na Juma. Já usadas na etapa 11. |
+| `MACHINE_PAYMENT_METHOD` | Etapa 15: `forma_pagamento` da corrida (`D`, `B`, `C`, `X`, `P`, `H`, `F` ou `R`). Proposta `F` (Faturado), **a confirmar com a Juma**. Sem ela, o painel mostra que chamar pelo painel ainda não está ligado e o resto funciona. |
+
+Cada loja precisa do endereço em campos (rua, número, bairro) e da categoria da Juma em **Painel → Lojas → (loja)**. Sem isso, o painel avisa antes do clique e o banco recusa (`CK052`).
+
+### Testar
+
+- Regras sem a Juma: `npm run test` (`tests/unit/courier.test.ts`) e `npm run test:integration` (`tests/integration/courier.test.ts`: status, uma chamada por pedido, `incerta`, o que só a service role grava, o que o cliente vê e a guarda do endereço). Nenhum dos dois chama a Juma.
+- Login e estimativa na Juma: `npm run juma:check` (lista as categorias) e `npm run juma:check -- "Rua da loja" número "Bairro da loja" "Rua" número "Bairro"` (estima uma entrega). Não chama entregador.
+- Chamada de verdade: a Juma não tem sandbox público. O teste é combinado com a Juma, de preferência na homologação (`api-vendas.`):
+  1. Ponha `MACHINE_PAYMENT_METHOD` na Vercel (ou no `.env.local` para testar local) e reimplante.
+  2. Faça um pedido de delivery para um endereço perto da loja, confirme e marque **Pronto**.
+  3. Clique em **Chamar entregador** e confira: selo **Procurando entregador**, chamada no histórico e, na página do cliente, a etapa.
+  4. Antes de alguém aceitar, clique em **Cancelar entregador** (motivo 10) e confira o selo **Entregador cancelado**.
+  5. Cancele o pedido de teste.
+
+### Falta confirmar com a Juma
+
+- Código de `forma_pagamento` quando a Cake 67 paga a corrida (proposta `F`).
+- Login de homologação.
+- Cadastro do webhook de situação e como montar a assinatura `Signature-V2` (até lá, a situação vem por consulta).
+- Valor da taxa de cancelamento depois do aceite.
+- Se cada loja precisa de cadastro próprio.

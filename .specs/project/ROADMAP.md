@@ -99,6 +99,11 @@ Cada feature = uma etapa do SPEC (seção 11). Uma por vez, com commit e deploy 
 - Encomenda com entrega só pela Afonso Pena, carro próprio, taxa por km (tabela em Configurações); CEP pelo ViaCEP
 - Encomenda paga online; partes da mesma loja num link só
 
+**15 · Chamar o entregador da Juma pelo painel** - PLANNED (spec aprovada, design e tarefas em 2026-12-07, `.specs/features/15-juma-dispatch/`, AD-030; faltam as respostas da Juma)
+
+- Botão no pedido de entrega pela Juma (delivery e vitrine) abre a entrega na API (`POST /entregas`) com os dados do pedido; uma entrega ativa por pedido
+- Botão só com o pedido pronto; situação, entregador e link de rastreio no painel; cliente vê só situação e link; cancelar o entregador pelo painel
+
 ---
 
 ## M2 · Lançamento
@@ -117,4 +122,3 @@ Cada feature = uma etapa do SPEC (seção 11). Uma por vez, com commit e deploy 
 ## Future Considerations
 
 - Capacidade de produção por dia
-- Chamar o entregador da Juma pelo painel, situação e link de rastreio (próxima etapa da Juma)

@@ -20,21 +20,24 @@ import {
 
 // notifyHref: wa.me link to the customer with the confirmation message (spec 08).
 // paidText: what the customer paid on the site (stage 12), to warn before cancelling.
+// hasActiveCourier: a Juma courier is called (stage 15); cancelling asks about it.
 type Props = {
   orderId: string;
   status: OrderStatus;
   hasMadeToOrder: boolean;
   notifyHref: string | null;
   paidText?: string | null;
+  hasActiveCourier?: boolean;
 };
 
-export function OrderActions({ orderId, status, hasMadeToOrder, notifyHref, paidText = null }: Props) {
+export function OrderActions({ orderId, status, hasMadeToOrder, notifyHref, paidText = null, hasActiveCourier = false }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState<string>(CANCEL_REASONS[0]);
   const [note, setNote] = useState("");
+  const [alsoCourier, setAlsoCourier] = useState(true);
 
   // notify: after a confirmation, send the customer to WhatsApp. The tab is
   // opened within the click, since window.open after an await is blocked as
@@ -131,6 +134,24 @@ export function OrderActions({ orderId, status, hasMadeToOrder, notifyHref, paid
             />
           )}
           <p className="text-sm text-cocoa-soft">Os itens da vitrine voltam para o estoque.</p>
+          {hasActiveCourier && (
+            <div className="space-y-1">
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={alsoCourier}
+                  onChange={(e) => setAlsoCourier(e.target.checked)}
+                  className="accent-raspberry"
+                />
+                Cancelar o entregador da Juma também
+              </label>
+              <p className="text-sm text-cocoa-soft">
+                {alsoCourier
+                  ? "Se o entregador já aceitou, a Juma pode cobrar taxa de cancelamento."
+                  : "O entregador continua vindo. Cancele pelo sistema da Juma se precisar."}
+              </p>
+            </div>
+          )}
           {paidText && (
             <p role="alert" className="rounded-xl bg-raspberry/10 p-3 text-sm text-raspberry">
               Este pedido foi pago pelo site ({paidText}). Cancelar não devolve o dinheiro: faça o estorno pelo app ou pela
@@ -141,7 +162,7 @@ export function OrderActions({ orderId, status, hasMadeToOrder, notifyHref, paid
             <button
               type="button"
               disabled={pending}
-              onClick={() => run(() => cancelOrder(orderId, status, reason, note))}
+              onClick={() => run(() => cancelOrder(orderId, status, reason, note, hasActiveCourier && alsoCourier))}
               className="btn bg-raspberry text-linen"
             >
               Confirmar cancelamento

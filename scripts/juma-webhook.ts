@@ -15,8 +15,9 @@ import {
   registerStatusWebhook,
 } from "../lib/delivery/machine";
 
-function mask(url: string): string {
-  return url.replace(/([?&]t=)[^&]+/, "$1***");
+// Hides the URL token (?t=...) wherever it shows up, in a URL or in JSON.
+function mask(text: string): string {
+  return text.replace(/([?&]t=)[^&"\s]+/g, "$1***");
 }
 
 function defaultUrl(): string | null {
@@ -60,7 +61,7 @@ async function main() {
     if (command === "status") {
       const result = await getWebhookStatus(config, id);
       if (!result.ok) fail(`Situação: falhou (${result.error})`);
-      console.log(JSON.stringify(result.value, null, 2));
+      console.log(mask(JSON.stringify(result.value, null, 2)));
     } else {
       const result = await deleteWebhook(config, id);
       if (!result.ok) fail(`Remover: falhou (${result.error})`);

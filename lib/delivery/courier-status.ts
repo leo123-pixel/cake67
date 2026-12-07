@@ -206,3 +206,22 @@ export function parseCustomerCourier(value: unknown): CustomerCourier | null {
   }
   return { stage: stage as CustomerStage, trackingUrl, updatedAt: raw.updated_at };
 }
+
+// Stage 15, T10 (P2): what Juma charged against what the customer paid for the
+// delivery, from the latest finished call. difference = charged - Juma
+// (negative: the Cake 67 absorbed it, AD-020); null when the fee was agreed
+// on WhatsApp or Juma sent no final value.
+export type CourierCost = { jumaCents: number; chargedCents: number | null; differenceCents: number | null };
+
+export function courierCost(
+  chargedCents: number | null,
+  calls: readonly { attempt: number; state: CourierCallState; final_cents: number | null }[],
+): CourierCost | null {
+  const finished = latestCall(calls.filter((call) => call.state === "finalizada" && call.final_cents !== null));
+  if (!finished || finished.final_cents === null) return null;
+  return {
+    jumaCents: finished.final_cents,
+    chargedCents,
+    differenceCents: chargedCents === null ? null : chargedCents - finished.final_cents,
+  };
+}

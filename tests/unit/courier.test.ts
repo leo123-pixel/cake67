@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   cancelReasonLabel,
   courierBadge,
+  courierCost,
   courierHistory,
   customerStage,
   isAccepted,
@@ -353,5 +354,22 @@ describe("customer courier (T9, D11)", () => {
     expect(parseCustomerCourier(null)).toBeNull();
     expect(parseCustomerCourier({ stage: "cancelada", tracking_url: null, updated_at: "x" })).toBeNull();
     expect(parseCustomerCourier({ stage: "saiu", tracking_url: null })).toBeNull();
+  });
+});
+
+describe("courier cost (T10, P2)", () => {
+  it("compares the fee charged with Juma's final value of the latest finished call", () => {
+    const calls = [
+      { attempt: 1, state: "cancelada" as const, final_cents: null },
+      { attempt: 2, state: "finalizada" as const, final_cents: 1310 },
+    ];
+    expect(courierCost(1240, calls)).toEqual({ jumaCents: 1310, chargedCents: 1240, differenceCents: -70 });
+    expect(courierCost(null, calls)).toEqual({ jumaCents: 1310, chargedCents: null, differenceCents: null });
+  });
+
+  it("has nothing without a finished call with a final value", () => {
+    expect(courierCost(1240, [])).toBeNull();
+    expect(courierCost(1240, [{ attempt: 1, state: "ativa", final_cents: null }])).toBeNull();
+    expect(courierCost(1240, [{ attempt: 1, state: "finalizada", final_cents: null }])).toBeNull();
   });
 });

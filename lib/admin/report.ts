@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { csvCents, csvDateTime, type CsvValue } from "@/lib/csv";
 import type { Database } from "@/lib/database.types";
 import { dayEndExclusiveIso, dayStartIso } from "@/lib/datetime";
+import { courierCost } from "@/lib/delivery/courier-status";
 import { STATUS_LABELS } from "@/lib/order-status";
 import { formatWhatsapp } from "@/lib/phone";
 import { PRODUCT_TYPE_LABELS, type Period, type Report } from "@/lib/report";
@@ -58,6 +59,9 @@ export const ORDER_CSV_HEADER = [
   "Total",
   "Motivo do cancelamento",
   "Confirmado por",
+  // Stage 15 (P2), at the end so existing columns keep their place.
+  "Entrega Juma (valor final)",
+  "Diferença",
 ];
 
 // Every status; the tax id goes out for invoicing (AD-011, admin only).
@@ -67,7 +71,7 @@ export async function exportOrders(supabase: Client, period: Period, storeId?: s
     let query = supabase
       .from("orders")
       .select(
-        "code, created_at, status, customer_name, customer_whatsapp, customer_tax_id, fulfillment, scheduled_for, delivery_address, subtotal_cents, delivery_fee_cents, total_cents, cancel_reason, store:stores(name), order_events(to_status, actor_name)",
+        "code, created_at, status, customer_name, customer_whatsapp, customer_tax_id, fulfillment, scheduled_for, delivery_address, subtotal_cents, delivery_fee_cents, total_cents, cancel_reason, store:stores(name), order_events(to_status, actor_name), courier_calls(attempt, state, final_cents)",
       )
       .gte("created_at", from)
       .lt("created_at", to)
@@ -79,24 +83,30 @@ export async function exportOrders(supabase: Client, period: Period, storeId?: s
     return query;
   });
 
-  return orders.map((order) => [
-    order.code,
-    csvDateTime(order.created_at),
-    order.store?.name,
-    STATUS_LABELS[order.status],
-    order.customer_name,
-    formatWhatsapp(order.customer_whatsapp),
-    order.customer_tax_id ? formatTaxId(order.customer_tax_id) : "",
-    order.fulfillment === "entrega" ? "Entrega" : "Retirada",
-    csvDateTime(order.scheduled_for),
-    order.delivery_address,
-    csvCents(order.subtotal_cents),
-    // Empty when the fee was agreed on WhatsApp (or on pickup).
-    order.delivery_fee_cents === null ? "" : csvCents(order.delivery_fee_cents),
-    csvCents(order.total_cents),
-    order.cancel_reason,
-    order.order_events.at(-1)?.actor_name,
-  ]);
+  return orders.map((order) => {
+    // Difference = fee charged - Juma's final value (negative: absorbed by the Cake 67).
+    const cost = courierCost(order.delivery_fee_cents, order.courier_calls);
+    return [
+      order.code,
+      csvDateTime(order.created_at),
+      order.store?.name,
+      STATUS_LABELS[order.status],
+      order.customer_name,
+      formatWhatsapp(order.customer_whatsapp),
+      order.customer_tax_id ? formatTaxId(order.customer_tax_id) : "",
+      order.fulfillment === "entrega" ? "Entrega" : "Retirada",
+      csvDateTime(order.scheduled_for),
+      order.delivery_address,
+      csvCents(order.subtotal_cents),
+      // Empty when the fee was agreed on WhatsApp (or on pickup).
+      order.delivery_fee_cents === null ? "" : csvCents(order.delivery_fee_cents),
+      csvCents(order.total_cents),
+      order.cancel_reason,
+      order.order_events.at(-1)?.actor_name,
+      cost ? csvCents(cost.jumaCents) : "",
+      cost?.differenceCents == null ? "" : csvCents(cost.differenceCents),
+    ];
+  });
 }
 
 export const ITEM_CSV_HEADER = [

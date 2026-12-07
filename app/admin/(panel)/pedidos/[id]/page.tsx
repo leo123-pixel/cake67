@@ -9,7 +9,7 @@ import { getConfirmationTemplate, getOrder } from "@/lib/admin/orders";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime, formatPickup } from "@/lib/datetime";
 import { courierSetup } from "@/lib/delivery/courier";
-import { courierHistory, isActive, latestCall } from "@/lib/delivery/courier-status";
+import { courierCost, courierHistory, isActive, latestCall } from "@/lib/delivery/courier-status";
 import { siteUrl } from "@/lib/env";
 import { formatBRL } from "@/lib/money";
 import { minutesLeft, STATUS_LABELS, STATUS_TONES } from "@/lib/order-status";
@@ -46,6 +46,8 @@ export default async function OrderDetailPage({ params }: Props) {
   const courierCall = latestCall(courierCalls);
   const showCourier = jumaDelivery && (courierCall !== null || ["confirmado", "em_producao", "pronto"].includes(order.status));
   const courierBlocker = showCourier ? courierProblem(order) : null;
+  // P2: what the customer paid for the delivery against what Juma charged.
+  const cost = jumaDelivery ? courierCost(order.delivery_fee_cents, courierCalls) : null;
   const hasActiveCourier = courierCall !== null && isActive(courierCall.state);
 
   // Order events and courier calls in one timeline.
@@ -227,6 +229,18 @@ export default async function OrderDetailPage({ params }: Props) {
                 : {formatBRL(order.delivery_fee_cents)}
               </p>
             ))}
+          {cost && (
+            <p className="text-sm">
+              Cobrado do cliente: {cost.chargedCents === null ? "a combinar" : formatBRL(cost.chargedCents)} · Juma:{" "}
+              {formatBRL(cost.jumaCents)}
+              {cost.differenceCents !== null && cost.differenceCents < 0 && (
+                <span className="text-raspberry"> · a Cake 67 pagou {formatBRL(-cost.differenceCents)} a mais</span>
+              )}
+              {cost.differenceCents !== null && cost.differenceCents > 0 && (
+                <span className="text-cocoa-soft"> · sobrou {formatBRL(cost.differenceCents)}</span>
+              )}
+            </p>
+          )}
           {order.notes && <p className="text-sm">Obs.: {order.notes}</p>}
           <Link href={`/admin/pedidos/${order.id}/comanda`} target="_blank" className="btn btn-secondary">
             Imprimir comanda

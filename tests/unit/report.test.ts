@@ -74,12 +74,14 @@ describe("csv", () => {
     expect(csvCell("linha 1\nlinha 2")).toBe('"linha 1\nlinha 2"');
   });
 
-  it.each(["=HYPERLINK(1)", "+5567", "-2", "@SUM(A1)", "\tx"])("neutralizes formula %j", (value) => {
+  it.each(["=HYPERLINK(1)", "+5567", "-2", "-2,50+1", "-1,00\n=1", "@SUM(A1)", "\tx"])("neutralizes formula %j", (value) => {
     expect(csvCell(value).replace(/^"/, "").startsWith("'")).toBe(true);
   });
 
   it("keeps numbers and empty values", () => {
     expect(csvCell(-5)).toBe("-5");
+    // Stage 15: the "Diferença" column can be negative.
+    expect(csvCell(csvCents(-70))).toBe("-0,70");
     expect(csvCell(null)).toBe("");
   });
 

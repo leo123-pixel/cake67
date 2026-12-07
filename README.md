@@ -183,6 +183,7 @@ Sem o webhook, nada muda: a situação vem pela consulta de 30 s.
 
 - Código de `forma_pagamento` quando a Cake 67 paga a corrida (proposta `F`).
 - Login de homologação.
-- Se o usuário "empresa" cadastra webhook de `status` e qual mensagem entra no HMAC do `Signature-V2` no webhook de status (no de posição é o corpo inteiro).
+- Um usuário "empresa" da Cake 67 para o webhook de status. O login atual não é "empresa": o cadastro pede `responsavel`, e com `solicitante` ou `corrida` o webhook seria da central inteira (entregas de outros clientes da Juma). Não cadastrar assim sem a Juma confirmar o escopo.
+- Qual mensagem entra no HMAC do `Signature-V2` no webhook de status (no de posição é o corpo inteiro).
 - Valor da taxa de cancelamento depois do aceite.
 - Se cada loja precisa de cadastro próprio.

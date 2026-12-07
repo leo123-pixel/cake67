@@ -28,7 +28,7 @@
 
 ## Depende da Juma
 
-- `MACHINE_PAYMENT_METHOD`: será `F` (Faturado, Leonardo, 2026-12-07); falta a Juma confirmar que está liberada para a integração. Não pôr na Vercel antes de resolver o `empresa_id` (D14).
+- `MACHINE_PAYMENT_METHOD`: `F` (Faturado), confirmada com a Juma pelo Leonardo em 2026-12-07. Não pôr na Vercel antes de resolver o `empresa_id` (D14).
 - `empresa_id` (D14): usuário "empresa" da Cake 67 ou o número da empresa. Sem isso, a entrega abriria sem estar ligada à Cake 67.
 - ~~Login de homologação~~: vai ser o de produção (Leonardo, 2026-12-07). O primeiro teste é em produção, combinado com a Juma, abrindo e cancelando antes do aceite.
 - Texto dos motivos de cancelamento (T5) e se há cobrança por cancelamento depois do aceite (texto do aviso em T7).

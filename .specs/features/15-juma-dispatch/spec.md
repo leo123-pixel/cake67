@@ -38,7 +38,7 @@ A API da Juma (plataforma Machine, **Entregas v2**) já permite abrir a entrega 
   - parada (`paradas[0]`): endereço, número, complemento, bairro e referência do pedido; `nome_cliente_parada` e `telefone_cliente_parada` do cliente; `observacao_parada` com o código do pedido (ex. "Pedido C67-000123");
   - `id_externo`: o código do pedido (ex. `C67-000123`), com sufixo `-2`, `-3`... quando o pedido é chamado de novo depois de um cancelamento, porque a Juma recusa `id_externo` repetido (código 8);
   - `retorno`: não; `valor_cobrar`: não usado (o cliente já pagou ou combina com a loja).
-- **D5 · Forma de pagamento da Juma.** A Cake 67 paga a Juma, não o cliente. `forma_pagamento = 'F'` (Faturado): a Cake 67 paga a Juma por fatura (Leonardo, 2026-12-07). Falta a Juma confirmar que `F` está liberada para a integração (a API recusa com `10` ou `43`). O código fica numa configuração (`MACHINE_PAYMENT_METHOD`), não no código.
+- **D5 · Forma de pagamento da Juma.** A Cake 67 paga a Juma, não o cliente. `forma_pagamento = 'F'` (Faturado): a Cake 67 paga a Juma por fatura (Leonardo, 2026-12-07, confirmado com a Juma). O código fica numa configuração (`MACHINE_PAYMENT_METHOD`), não no código.
 - **D14 · `empresa_id` com login de central.** A documentação de `POST /entregas` só dispensa `empresa_id` para usuário "empresa", e o login da Cake 67 não é "empresa" (T19). Antes de ligar o botão: ou a Juma cria um usuário "empresa" da Cake 67, ou informa o `empresa_id` da Cake 67 para o site mandar ao abrir a entrega. Não usar o endpoint que lista as empresas da central (com login de central, ele traz as empresas de todos os clientes da Juma).
 - **D6 · Uma entrega ativa por pedido.** O banco garante no máximo uma chamada ativa por pedido (aberta, aguardando, aceita, em andamento). Uma nova só pode ser aberta depois que a anterior foi cancelada ou não atendida.
 - **D7 · Status do pedido continua manual.** Quando a Juma diz "finalizada", o painel mostra "Entregue pela Juma" e oferece "Marcar como entregue" num clique, mas não muda o pedido sozinho (escolha do Leonardo, 2026-12-07; marcar `entregue` mexe nas peças da vitrine por peso, AD-018).
@@ -149,7 +149,7 @@ Situações da Juma no painel:
 
 **Para a Juma:**
 
-- `F` (Faturado) está liberada para a integração da Cake 67 (D5)? A letra foi escolhida pelo Leonardo em 2026-12-07.
+- ~~Forma de pagamento~~: `F` (Faturado), confirmada pelo Leonardo com a Juma em 2026-12-07 (D5).
 - Usuário "empresa" da Cake 67, ou o `empresa_id` da Cake 67 para mandar ao abrir a entrega (D14)?
 - ~~Como cadastrar o webhook de status~~: está em `/pages/v2/entregas/webhooks/endpoint/post.md` (2026-12-07). Continua aberto: qual é a mensagem que entra no HMAC-SHA-512 do `Signature-V2` no webhook de **status** (no de posição é o corpo inteiro)? E o usuário "empresa" da Cake 67 pode cadastrar webhook de `status` (o campo `responsavel` fica automático)? (D12) **Em 2026-12-07** o cadastro com o login atual pediu `responsavel`, então ele não é "empresa": falta um usuário "empresa", ou a confirmação de que `solicitante` com o usuário atual só traz as entregas da Cake 67 e não as da central inteira.
 - Quanto custa cancelar depois do aceite? A documentação tem a ocorrência "taxa de cancelamento cobrada", mas não o valor.

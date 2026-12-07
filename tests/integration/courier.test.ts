@@ -20,6 +20,8 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const service = configured ? createClient<Database>(url!, serviceKey!, options) : null;
 const anon = configured ? createClient<Database>(url!, anonKey!, options) : null;
 const run = randomUUID().slice(0, 8);
+// Juma ids are digits only (courier_calls.machine_id check); this one is fake.
+const machineId = `9${parseInt(run, 16)}`;
 
 let admin: Client;
 let attendant: Client;
@@ -195,7 +197,7 @@ describe.skipIf(!configured)("courier calls (stage 15)", () => {
 
     const opened = await record(call.call_id, {
       state: "ativa",
-      machine_id: `qa-${run}`,
+      machine_id: machineId,
       juma_status: "E",
       driver_name: "Motorista QA",
       driver_phone: "67999990000",
@@ -215,7 +217,7 @@ describe.skipIf(!configured)("courier calls (stage 15)", () => {
 
     const check = await admin.rpc("courier_call_cancel_check", { p_call_id: call.call_id });
     expect(check.error).toBeNull();
-    expect(check.data).toMatchObject({ state: "ativa", machine_id: `qa-${run}`, accepted: true });
+    expect(check.data).toMatchObject({ state: "ativa", machine_id: machineId, accepted: true });
 
     // The order's address and store cannot change under an active call.
     const moved = await service!.from("orders").update({ delivery_number: "999" }).eq("id", order.id);

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbFailure } from "@/lib/admin/common";
 import { getStaffContext } from "@/lib/auth";
+import { callCourier, cancelCourier, refreshOrderCourier, type CourierResult } from "@/lib/delivery/courier";
 import { CANCEL_REASONS, OTHER_REASON } from "@/lib/order-status";
 
 export type OrderActionResult = { ok: boolean; message?: string };
@@ -58,7 +59,16 @@ const cancelInput = z
     message: "Descreva o motivo",
   });
 
-export async function cancelOrder(orderId: string, from: string, reason: string, note: string): Promise<OrderActionResult> {
+// alsoCancelCourier (stage 15): with a courier called, the dialog asks to
+// cancel the courier too (on by default). The order is cancelled first; if
+// Juma does not confirm, the call is left "conferir" (spec 15, P1 cancelar, 6).
+export async function cancelOrder(
+  orderId: string,
+  from: string,
+  reason: string,
+  note: string,
+  alsoCancelCourier = true,
+): Promise<OrderActionResult> {
   const context = await getStaffContext();
   if (!context) return SESSION_EXPIRED;
   const input = cancelInput.safeParse({ orderId, from, reason, note });
@@ -71,6 +81,16 @@ export async function cancelOrder(orderId: string, from: string, reason: string,
     p_reason: text,
   });
   if (error) return failure("cancelOrder", error);
+
+  if (alsoCancelCourier) {
+    const { data: call } = await context.supabase
+      .from("courier_calls")
+      .select("id")
+      .eq("order_id", input.data.orderId)
+      .in("state", ["ativa", "incerta"])
+      .maybeSingle();
+    if (call) await cancelCourier(context.supabase, call.id, context.staff.userId, { orderCancelling: true });
+  }
 
   refresh(orderId);
   return { ok: true };
@@ -103,4 +123,62 @@ export async function reactivateOrder(orderId: string): Promise<OrderActionResul
 
   refresh(orderId);
   return { ok: true };
+}
+
+// --- stage 15: Juma courier -------------------------------------------------------
+
+export type CourierActionResult = CourierResult;
+
+const courierInput = z.object({
+  orderId: z.uuid(),
+  confirmUnpaid: z.boolean().default(false),
+  retryUncertain: z.boolean().default(false),
+});
+
+export async function callCourierAction(
+  orderId: string,
+  confirmUnpaid = false,
+  retryUncertain = false,
+): Promise<CourierActionResult> {
+  const context = await getStaffContext();
+  if (!context) return SESSION_EXPIRED;
+  const input = courierInput.safeParse({ orderId, confirmUnpaid, retryUncertain });
+  if (!input.success) return { ok: false, message: "Ação inválida." };
+
+  const result = await callCourier(context.supabase, input.data.orderId, {
+    confirmUnpaid: input.data.confirmUnpaid,
+    retryUncertain: input.data.retryUncertain,
+  });
+  refresh(orderId);
+  return result;
+}
+
+// Panel polling (every 30 s with the tab visible) and the "Atualizar" button.
+export async function refreshCourierAction(orderId: string, force = false): Promise<OrderActionResult> {
+  const context = await getStaffContext();
+  if (!context) return SESSION_EXPIRED;
+  if (!z.uuid().safeParse(orderId).success) return { ok: false, message: "Ação inválida." };
+
+  await refreshOrderCourier(context.supabase, orderId, force === true);
+  refresh(orderId);
+  return { ok: true };
+}
+
+export async function cancelCourierAction(
+  orderId: string,
+  callId: string,
+  reasonId: number | null,
+): Promise<CourierActionResult> {
+  const context = await getStaffContext();
+  if (!context) return SESSION_EXPIRED;
+  const input = z
+    .object({ orderId: z.uuid(), callId: z.uuid(), reasonId: z.number().int().positive().nullable() })
+    .safeParse({ orderId, callId, reasonId });
+  if (!input.success) return { ok: false, message: "Ação inválida." };
+
+  const result = await cancelCourier(context.supabase, input.data.callId, context.staff.userId, {
+    reasonId: input.data.reasonId,
+  });
+  refresh(orderId);
+  return result;
 }

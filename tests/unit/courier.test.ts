@@ -176,6 +176,17 @@ describe("parseDetails", () => {
     expect(JSON.stringify(details)).not.toContain("photo.jpg");
   });
 
+  it("reads the situation from the details (empresa login, D15)", () => {
+    expect(parseDetails(200, { success: true, data: { short_code: "E", full_code: "ACCEPTED", progress: {} } })).toMatchObject({ status: "E" });
+    expect(parseDetails(200, { success: true, data: { full_code: "ACCEPTED", progress: {} } })).toMatchObject({ status: "A" });
+    expect(parseDetails(200, { success: true, data: { full_code: "DISTRIBUTING", progress: {} } })).toMatchObject({ status: "D" });
+    expect(parseDetails(200, { success: true, data: { short_code: "<b>", full_code: "FINISHED", progress: {} } })).toMatchObject({ status: "F" });
+    // No code: falls back on what the details carry.
+    expect(parseDetails(200, body)).toMatchObject({ status: "F" });
+    expect(parseDetails(200, { success: true, data: { progress: {}, driver: { name: "Ana" } } })).toMatchObject({ status: "A" });
+    expect(parseDetails(200, { success: true, data: { progress: {} } })).toMatchObject({ status: null });
+  });
+
   it("reads who cancelled", () => {
     const cancelled = parseDetails(200, {
       success: true,

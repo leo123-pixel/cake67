@@ -24,8 +24,15 @@ import {
   type Details,
   type MachineConfig,
   type PaymentMethod,
+  type StatusResult,
   type StatusWebhook,
 } from "./machine";
+
+// GET /status is for the central's manager only: an "empresa" login gets 67
+// (63 is the same refusal in other words). The details carry the status (D15).
+function centralOnly(error: string): boolean {
+  return /^(63|67):/.test(error);
+}
 
 // Stage 15 (AD-030). The rules live in the database (courier_call_begin and
 // courier_call_cancel_check run with the staff session); this file only talks
@@ -196,7 +203,17 @@ async function refresh(callId: string, options: RefreshOptions): Promise<void> {
   if (call.checked_at && Date.now() - Date.parse(call.checked_at) < brake) return;
 
   const checkedAt = new Date().toISOString();
-  const status = await getDeliveryStatus(config, call.machine_id);
+  let status: StatusResult = await getDeliveryStatus(config, call.machine_id);
+  let details: Details | null = null;
+  if (!status.ok && centralOnly(status.error)) {
+    const result = await getDeliveryDetails(config, call.machine_id);
+    if (!result.ok) status = { ok: false, error: result.error, retryAfter: null };
+    else if (!result.status) status = { ok: false, error: "detalhes sem situação", retryAfter: null };
+    else {
+      details = result;
+      status = { ok: true, status: result.status, phase: null };
+    }
+  }
   if (!status.ok) {
     console.error(`courier status ${call.machine_id}: ${status.error}`);
     // Keep the last known situation; checked_at holds the brake.
@@ -215,8 +232,7 @@ async function refresh(callId: string, options: RefreshOptions): Promise<void> {
   // Details when something changed, a driver is expected but missing, or it ended.
   const changed = status.status !== call.juma_status;
   const missingDriver = isAccepted(status.status) && !call.driver_name;
-  let details: Details | null = null;
-  if (changed || missingDriver || state !== "ativa") {
+  if (!details && (changed || missingDriver || state !== "ativa")) {
     const result = await getDeliveryDetails(config, call.machine_id);
     if (result.ok) details = result;
     else console.error(`courier details ${call.machine_id}: ${result.error}`);

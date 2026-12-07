@@ -138,6 +138,8 @@ Só pedidos de entrega pela Juma: delivery ou vitrine com entrega. Ficam de fora
    - `recusada`: a Juma recusou, com o motivo;
    - `incerta`: sem resposta clara (timeout ou erro 500). O painel pede para conferir no sistema da Juma antes de chamar de novo, para não vir dois entregadores.
 5. Com a aba do pedido aberta, o painel pergunta a situação a cada 30 s (`GET /entregas/{id}/status`, depois detalhes e link de rastreio quando algo muda). O servidor tem o mesmo freio de 30 s por chamada, então várias abas não multiplicam as perguntas.
+   Com o webhook de status cadastrado (abaixo), a Juma avisa quando a situação muda e o servidor pergunta na hora (freio de 5 s). O corpo do aviso não é guardado: ele traz CPF, foto e chave Pix do entregador.
+   Se o entregador desiste e a Juma volta a procurar outro, a chamada continua ativa como **Procurando entregador** (com `will_reopen` do webhook ou nos 3 minutos depois do cancelamento); depois disso, fecha como cancelada.
 6. A página do cliente (`/pedido/<código>`) mostra só a etapa (procurando, a caminho da loja, saiu, entregue) e o botão **Acompanhar entrega** com o link da Juma. Ao abrir, ela pergunta à Juma com o mesmo freio. Nenhum dado do entregador aparece na página.
 7. **Cancelar entregador** (painel): antes do aceite a Juma só aceita o motivo 10; depois do aceite a equipe escolhe o motivo e o painel avisa que pode haver taxa. Ao cancelar o pedido, a caixa **Cancelar o entregador da Juma também** vem marcada. Se a Juma não confirmar o cancelamento, a chamada fica **Conferir na Juma**.
 
@@ -149,13 +151,15 @@ Uma chamada ativa por pedido (índice único no banco). Com chamada ativa, o end
 | --- | --- |
 | `MACHINE_API_URL` | Base da API. Produção: `https://api.taximachine.com.br/api/v2/integracao`. Homologação: `https://api-vendas.taximachine.com.br/api/v2/integracao`. |
 | `MACHINE_API_KEY`, `MACHINE_USERNAME`, `MACHINE_PASSWORD` | Chave (`api-key`) e login (Basic) da empresa na Juma. Já usadas na etapa 11. |
+| `MACHINE_WEBHOOK_TOKEN` | Texto aleatório (`openssl rand -hex 24`). A URL cadastrada na Juma leva `?t=<token>`; sem ele a rota recusa. Vazio: a rota aceita sem token. |
+| `MACHINE_WEBHOOK_SIGNATURE` | `enforce` recusa aviso com `Signature-V2` errada ou ausente. Vazio: só registra no log se bateu. Ligar só depois de ver no log que os eventos reais batem. |
 | `MACHINE_PAYMENT_METHOD` | Etapa 15: `forma_pagamento` da corrida (`D`, `B`, `C`, `X`, `P`, `H`, `F` ou `R`). Proposta `F` (Faturado), **a confirmar com a Juma**. Sem ela, o painel mostra que chamar pelo painel ainda não está ligado e o resto funciona. |
 
 Cada loja precisa do endereço em campos (rua, número, bairro) e da categoria da Juma em **Painel → Lojas → (loja)**. Sem isso, o painel avisa antes do clique e o banco recusa (`CK052`).
 
 ### Testar
 
-- Regras sem a Juma: `npm run test` (`tests/unit/courier.test.ts`) e `npm run test:integration` (`tests/integration/courier.test.ts`: status, uma chamada por pedido, `incerta`, o que só a service role grava, o que o cliente vê e a guarda do endereço). Nenhum dos dois chama a Juma.
+- Regras sem a Juma: `npm run test` (`tests/unit/courier.test.ts`, e o webhook em `courier-webhook.test.ts` e `juma-webhook-route.test.ts`) e `npm run test:integration` (`tests/integration/courier.test.ts`: status, uma chamada por pedido, `incerta`, o que só a service role grava, o que o cliente vê e a guarda do endereço). Nenhum dos dois chama a Juma.
 - Login e estimativa na Juma: `npm run juma:check` (lista as categorias) e `npm run juma:check -- "Rua da loja" número "Bairro da loja" "Rua" número "Bairro"` (estima uma entrega). Não chama entregador.
 - Chamada de verdade: a Juma não tem sandbox público. O teste é combinado com a Juma, de preferência na homologação (`api-vendas.`):
   1. Ponha `MACHINE_PAYMENT_METHOD` na Vercel (ou no `.env.local` para testar local) e reimplante.
@@ -164,10 +168,21 @@ Cada loja precisa do endereço em campos (rua, número, bairro) e da categoria d
   4. Antes de alguém aceitar, clique em **Cancelar entregador** (motivo 10) e confira o selo **Entregador cancelado**.
   5. Cancele o pedido de teste.
 
+### Webhook de status
+
+Rota: `POST /api/webhooks/juma`. Ligar só com o ok do Leonardo:
+
+1. Gere o token e ponha `MACHINE_WEBHOOK_TOKEN` na Vercel (produção) e no `.env.local`; reimplante.
+2. `npm run juma:webhook -- register` cadastra `NEXT_PUBLIC_SITE_URL/api/webhooks/juma?t=<token>` como webhook de `status` (ou passe a URL: `npm run juma:webhook -- register https://…`). Usuário central da Juma precisa de `solicitante` ou `corrida` no fim.
+3. Confira com `npm run juma:webhook -- list` e `npm run juma:webhook -- status <id>` (ativo, bloqueado temporária ou definitivamente). Para tirar: `npm run juma:webhook -- delete <id>`.
+4. Nos logs da Vercel, cada aviso aparece como `juma webhook <id> <status>: refreshed|closed|unknown (signature raw|reserialized|mismatch|missing)`. Se for sempre `raw` ou `reserialized`, ligue `MACHINE_WEBHOOK_SIGNATURE=enforce`.
+
+Sem o webhook, nada muda: a situação vem pela consulta de 30 s.
+
 ### Falta confirmar com a Juma
 
 - Código de `forma_pagamento` quando a Cake 67 paga a corrida (proposta `F`).
 - Login de homologação.
-- Cadastro do webhook de situação e como montar a assinatura `Signature-V2` (até lá, a situação vem por consulta).
+- Se o usuário "empresa" cadastra webhook de `status` e qual mensagem entra no HMAC do `Signature-V2` no webhook de status (no de posição é o corpo inteiro).
 - Valor da taxa de cancelamento depois do aceite.
 - Se cada loja precisa de cadastro próprio.

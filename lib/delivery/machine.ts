@@ -3,6 +3,7 @@
 // and Basic auth with the login of a "Gestor" user of the Cake 67 company.
 // This file has no secrets of its own and no "server-only" import so the
 // pure helpers can be unit tested; the env is read only on the server.
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type MachineConfig = { url: string; apiKey: string; username: string; password: string };
 
@@ -401,4 +402,121 @@ export async function cancelDelivery(
   });
   if ("error" in result) return { ok: false, code: null, error: result.error };
   return parseCancel(result.status, result.body);
+}
+
+// --- stage 15: status webhook ------------------------------------------------------
+// Docs: /pages/v2/entregas/webhooks/sobre.md and endpoint/*.md. The panel only
+// uses the webhook as a nudge: it asks the API again and keeps nothing from the
+// body, which carries the driver's CPF, photo link and Pix key.
+
+export type StatusWebhook = {
+  requestId: string;
+  statusCode: string;
+  sourceEventId: string | null;
+  // Only on status C: true = Juma puts the same delivery back in distribution.
+  willReopen: boolean | null;
+};
+
+export function parseStatusWebhook(body: unknown): StatusWebhook | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const raw = body as Record<string, unknown>;
+  const requestId = String(raw.request_id ?? "");
+  const statusCode = raw.status_code;
+  if (!/^\d{1,20}$/.test(requestId) || typeof statusCode !== "string" || !/^[A-Z]{1,2}$/.test(statusCode)) return null;
+  const source = raw.source_event_id;
+  return {
+    requestId,
+    statusCode,
+    sourceEventId: typeof source === "string" && source.length <= 200 ? source : null,
+    willReopen: typeof raw.will_reopen === "boolean" ? raw.will_reopen : null,
+  };
+}
+
+// "Signature-V2": HMAC-SHA-512 with the API key. The docs do not spell out the
+// message for the status webhook (for the position one it is the whole body), so
+// this says which reading matched: the raw body or the body re-serialized.
+export type SignatureCheck = "raw" | "reserialized" | "mismatch" | "missing";
+
+function sameHex(expected: string, given: string): boolean {
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(given.trim().toLowerCase(), "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function checkWebhookSignature(rawBody: string, header: string | null, apiKey: string): SignatureCheck {
+  if (!header || !apiKey) return "missing";
+  const sign = (message: string) => createHmac("sha512", apiKey).update(message, "utf8").digest("hex");
+  if (sameHex(sign(rawBody), header)) return "raw";
+  try {
+    const reserialized = JSON.stringify(JSON.parse(rawBody));
+    if (reserialized !== rawBody && sameHex(sign(reserialized), header)) return "reserialized";
+  } catch {
+    // Not JSON: only the raw reading applies.
+  }
+  return "mismatch";
+}
+
+export type WebhookInfo = { id: string; type: string; url: string; responsible: string | null };
+export type WebhookAdminResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export function parseWebhookList(status: number, body: unknown): WebhookAdminResult<WebhookInfo[]> {
+  const data = (body as { success?: unknown; data?: { webhooks?: unknown } } | null) ?? null;
+  if (status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(body, status) };
+  const list = Array.isArray(data.data?.webhooks) ? data.data.webhooks : [];
+  return {
+    ok: true,
+    value: list.map((item) => {
+      const w = item as Record<string, unknown>;
+      return {
+        id: String(w.id ?? ""),
+        type: String(w.tipo ?? ""),
+        url: String(w.url ?? ""),
+        responsible: typeof w.responsavel === "string" ? w.responsavel : null,
+      };
+    }),
+  };
+}
+
+export async function listWebhooks(config: MachineConfig, fetchImpl: Fetch = fetch): Promise<WebhookAdminResult<WebhookInfo[]>> {
+  const result = await call(fetchImpl, `${config.url}/webhooks`, { method: "GET", headers: machineHeaders(config) });
+  if ("error" in result) return { ok: false, error: result.error };
+  return parseWebhookList(result.status, result.body);
+}
+
+// A company user ("empresa") gets the responsible set by Juma; a central user
+// must send "solicitante" or "corrida" (lowercase only, code 100 otherwise).
+export async function registerStatusWebhook(
+  config: MachineConfig,
+  url: string,
+  responsible: "solicitante" | "corrida" | null = null,
+  fetchImpl: Fetch = fetch,
+): Promise<WebhookAdminResult<string>> {
+  if (!/^https:\/\//.test(url)) return { ok: false, error: "a URL precisa ser https" };
+  const result = await call(fetchImpl, `${config.url}/webhooks`, {
+    method: "POST",
+    headers: machineHeaders(config),
+    body: JSON.stringify({ tipo: "status", url, ...(responsible ? { responsavel: responsible } : {}) }),
+  });
+  if ("error" in result) return { ok: false, error: result.error };
+  const data = result.body as { success?: unknown; message?: unknown } | null;
+  if (result.status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(result.body, result.status) };
+  return { ok: true, value: String(data.message ?? "ok") };
+}
+
+export async function getWebhookStatus(config: MachineConfig, id: string, fetchImpl: Fetch = fetch): Promise<WebhookAdminResult<unknown>> {
+  if (!/^\d{1,12}$/.test(id)) return { ok: false, error: "id inválido" };
+  const result = await call(fetchImpl, `${config.url}/webhooks/${id}/status`, { method: "GET", headers: machineHeaders(config) });
+  if ("error" in result) return { ok: false, error: result.error };
+  const data = result.body as { success?: unknown; data?: unknown } | null;
+  if (result.status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(result.body, result.status) };
+  return { ok: true, value: data.data };
+}
+
+export async function deleteWebhook(config: MachineConfig, id: string, fetchImpl: Fetch = fetch): Promise<WebhookAdminResult<string>> {
+  if (!/^\d{1,12}$/.test(id)) return { ok: false, error: "id inválido" };
+  const result = await call(fetchImpl, `${config.url}/webhooks/${id}`, { method: "DELETE", headers: machineHeaders(config) });
+  if ("error" in result) return { ok: false, error: result.error };
+  const data = result.body as { success?: unknown; message?: unknown } | null;
+  if (result.status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(result.body, result.status) };
+  return { ok: true, value: String(data.message ?? "ok") };
 }

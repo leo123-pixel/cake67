@@ -41,7 +41,9 @@ A API da Juma (plataforma Machine, **Entregas v2**) já permite abrir a entrega 
 - **D5 · Forma de pagamento da Juma.** A Cake 67 paga a Juma, não o cliente. Proposta: `forma_pagamento = 'F'` (Faturado), a confirmar com a Juma (Open Questions). O código fica numa configuração, não no código.
 - **D6 · Uma entrega ativa por pedido.** O banco garante no máximo uma chamada ativa por pedido (aberta, aguardando, aceita, em andamento). Uma nova só pode ser aberta depois que a anterior foi cancelada ou não atendida.
 - **D7 · Status do pedido continua manual.** Quando a Juma diz "finalizada", o painel mostra "Entregue pela Juma" e oferece "Marcar como entregue" num clique, mas não muda o pedido sozinho (escolha do Leonardo, 2026-12-07; marcar `entregue` mexe nas peças da vitrine por peso, AD-018).
-- **D8 · Situação por consulta.** A documentação de Entregas v2 não traz webhook de entrega. A situação é atualizada consultando a Juma: ao abrir o pedido no painel, com um botão "Atualizar" e a cada 30 segundos enquanto o pedido estiver aberto na tela e a entrega ativa. A página do cliente consulta o que está no banco (sem chamar a Juma a cada visita) e o servidor atualiza no máximo a cada 30 segundos por entrega. Se a Juma tiver webhook de entrega, ele entra depois sem mudar o resto.
+- **D8 · Situação por consulta, com webhook de aviso.** A situação é atualizada consultando a Juma: ao abrir o pedido no painel, com um botão "Atualizar" e a cada 30 segundos enquanto o pedido estiver aberto na tela e a entrega ativa. A página do cliente consulta o que está no banco (sem chamar a Juma a cada visita) e o servidor atualiza no máximo a cada 30 segundos por entrega. **Revisada em 2026-12-07** (pedido do Leonardo): a documentação de webhooks de Entregas v2 mostra o cadastro (`POST /webhooks`, tipo `status`), então entra também o webhook de status. Ele é só um aviso: o servidor acha a chamada pelo id da Juma e pergunta de novo pela API (freio de 5 s), sem confiar nem guardar nada do corpo (que traz CPF, foto e chave Pix do entregador). A consulta a cada 30 s continua como reserva.
+- **D12 · Webhook protegido e cadastrado só com ok.** A URL cadastrada leva um token (`MACHINE_WEBHOOK_TOKEN`). A assinatura `Signature-V2` é conferida e registrada no log; só passa a recusar (`MACHINE_WEBHOOK_SIGNATURE=enforce`) quando a Juma confirmar a conta da assinatura e os eventos reais baterem. O cadastro na Juma é feito pela equipe com `npm run juma:webhook -- register`, depois do ok do Leonardo, nunca pelo deploy.
+- **D13 · Entregador que desiste não fecha a chamada na hora.** Quando o entregador cancela, a Juma pode devolver a mesma entrega para a distribuição (`will_reopen`). A consulta não diz isso, então: com `will_reopen` verdadeiro no webhook, ou nos 3 minutos depois de um cancelamento do entregador, a chamada continua ativa como "Procurando entregador" (sem os dados do entregador que desistiu). Passado esse tempo sem nova situação, ela fecha como cancelada e libera chamar de novo.
 - **D9 · Quem pode.** Admin em qualquer loja; atendente só nos pedidos da própria loja, como o resto do painel. Fica registrado quem chamou e quem cancelou.
 - **D10 · Credenciais e ambiente.** As mesmas variáveis `MACHINE_*` da etapa 11, só no servidor. Os previews e os testes apontam para a homologação da Machine (`api-vendas.taximachine.com.br`, onde nada é chamado de verdade) quando houver login de homologação; produção usa a API real.
 - **D11 · Cliente vê só a situação e o link.** A página `/pedido/[code]` mostra a situação da entrega e o link de rastreio da Juma, sem nome, telefone, placa ou veículo do entregador (escolha do Leonardo, 2026-12-07).
@@ -74,6 +76,8 @@ A API da Juma (plataforma Machine, **Entregas v2**) já permite abrir a entrega 
 4. WHEN a Juma finaliza THEN SHALL mostrar "Entregue pela Juma" com a hora e o valor final, e oferecer "Marcar como entregue" (D7).
 5. WHEN a Juma não atende (`N`) ou cancela por conta própria THEN o painel SHALL avisar em destaque ("Nenhum entregador aceitou. Chame de novo.") e liberar o botão "Chamar entregador" de novo.
 6. WHEN a lista de pedidos do painel é exibida THEN cada pedido de entrega SHALL ter um selo com a situação da entrega (sem chamada, procurando, a caminho, entregue, não atendida).
+7. WHEN a Juma avisa pelo webhook que a entrega mudou THEN o servidor SHALL consultar a Juma e gravar a nova situação em segundos, sem esperar a próxima consulta de 30 s (D8).
+8. WHEN o entregador desiste e a Juma volta a procurar outro THEN o painel SHALL mostrar "Procurando entregador" com o aviso de que o entregador cancelou, e não liberar uma segunda chamada (D13).
 
 Situações da Juma no painel:
 
@@ -134,6 +138,9 @@ Situações da Juma no painel:
 - WHEN a consulta de situação falha THEN o painel SHALL manter a última situação conhecida com "não foi possível atualizar agora" e a hora da última atualização.
 - WHEN pedidos antigos ou pedidos de retirada são exibidos THEN nada da Juma SHALL aparecer e nada SHALL quebrar.
 - WHEN a Juma devolve dados do entregador THEN só nome, telefone, placa e modelo SHALL ser gravados (o CPF que a API manda SHALL ser descartado).
+- WHEN o webhook chega sem o token certo, com corpo que não é de situação ou de uma entrega que o site não conhece THEN nada SHALL mudar; a rota responde 200 para o que não é dela, para a Juma não bloquear o webhook.
+- WHEN o mesmo evento chega de novo (a Juma entrega "pelo menos uma vez") ou vários chegam juntos THEN o servidor SHALL consultar a Juma no máximo uma vez a cada 5 s por entrega.
+- WHEN o banco falha ao receber o webhook THEN a rota SHALL responder erro para a Juma tentar de novo; a consulta de 30 s cobre se o reenvio não vier.
 
 ---
 
@@ -142,7 +149,7 @@ Situações da Juma no painel:
 **Para a Juma:**
 
 - Qual `forma_pagamento` usar quando a empresa paga a corrida (D5)? "F" (Faturado) está habilitado para a Cake 67?
-- Como cadastrar o webhook de status para as **entregas** e como montar a assinatura `Signature-V2` (HMAC-SHA-512)? A documentação cita os dois, mas não mostra o cadastro nem a conta da assinatura (D8).
+- ~~Como cadastrar o webhook de status~~: está em `/pages/v2/entregas/webhooks/endpoint/post.md` (2026-12-07). Continua aberto: qual é a mensagem que entra no HMAC-SHA-512 do `Signature-V2` no webhook de **status** (no de posição é o corpo inteiro)? E o usuário "empresa" da Cake 67 pode cadastrar webhook de `status` (o campo `responsavel` fica automático)? (D12)
 - Quanto custa cancelar depois do aceite? A documentação tem a ocorrência "taxa de cancelamento cobrada", mas não o valor.
 - ~~Significado dos `motivo_id`~~: está na documentação (T1, 2026-12-07).
 - Existe login de homologação para a Cake 67 (`api-vendas.taximachine.com.br`)? Na etapa 11 a resposta foi que não, mas a etapa 11 só fazia consultas; esta abre entregas reais.
@@ -162,12 +169,13 @@ Situações da Juma no painel:
 - [ ] Encomenda com entrega (carro próprio), pedidos de retirada e pedidos fora de `pronto` não mostram o botão.
 - [ ] Atendente da Loja 2 não chama nem cancela entregador de pedido da Loja 1.
 - [ ] Nenhuma credencial da Juma aparece no bundle do navegador; CPF do entregador não é gravado.
+- [ ] Com o webhook cadastrado, uma mudança na Juma aparece no painel em poucos segundos; sem ele, em até 30 s.
 - [ ] `lint`, `typecheck`, `test`, `test:integration` e `build` passando.
 
 ---
 
 ## Referências
 
-- Machine, Entregas v2: abrir entrega (`/pages/v2/entregas/endpoint/post.md`), status (`get-status.md`), detalhes (`get-detalhes.md`), cancelar (`post-cancelar.md`) em https://docs.machine.global. Também lidos na T1: links de rastreio (`get-links-rastreio.md`), limites (`rate-limit.md`), changelog de Entregas e webhooks (`/pages/v2/referencia/webhooks/sobre.md`).
+- Machine, Entregas v2: abrir entrega (`/pages/v2/entregas/endpoint/post.md`), status (`get-status.md`), detalhes (`get-detalhes.md`), cancelar (`post-cancelar.md`) em https://docs.machine.global. Também lidos na T1: links de rastreio (`get-links-rastreio.md`), limites (`rate-limit.md`), changelog de Entregas e webhooks (`/pages/v2/referencia/webhooks/sobre.md`). Webhooks de Entregas (2026-12-07): `/pages/v2/entregas/webhooks/sobre.md` (corpo do evento de status, `will_reopen`, reenvio, `Signature-V2`) e `endpoint/{post,get,get-status,put,delete}.md`.
 - Etapa 11 (`.specs/features/11-delivery-fee/`): cliente `lib/delivery/machine.ts`, endereço e categoria por loja.
 - AD-020 (taxa da Juma), AD-021 (pagamento online), AD-022 (delivery sempre com entrega), AD-023 (encomenda no carro próprio).

@@ -261,6 +261,9 @@ export function parseStatus(status: number, body: unknown, retryAfter: number | 
 export type CancelledBy = "loja" | "entregador" | "juma";
 
 export type Details = {
+  // Situation code (A, E, F, C...) read from the details: an "empresa" login
+  // cannot call GET /status (code 67), so this is where it learns it (D15).
+  status: string | null;
   driver: { name: string | null; phone: string | null; plate: string | null; model: string | null } | null;
   acceptedAt: string | null;
   estimatedCents: number | null;
@@ -297,6 +300,31 @@ function cancelledBy(name: unknown): CancelledBy {
   return "juma";
 }
 
+// full_code -> the letter GET /status would give. ON_HOLD, WAITING_PAYMENT,
+// GROUPED and UNKNOWN have no documented letter and are left out.
+const FULL_CODE_STATUS: Record<string, string> = {
+  WAITING_RELEASE: "L",
+  DISTRIBUTING: "D",
+  WAITING_ACCEPTANCE: "G",
+  PENDING: "P",
+  NOT_SERVED: "N",
+  ACCEPTED: "A",
+  IN_PROGRESS: "E",
+  CANCELED: "C",
+  FINISHED: "F",
+};
+
+function detailsStatus(d: Record<string, unknown>, progress: Record<string, unknown>, hasDriver: boolean): string | null {
+  if (typeof d.short_code === "string" && /^[A-Z]{1,4}$/.test(d.short_code)) return d.short_code;
+  if (typeof d.full_code === "string" && FULL_CODE_STATUS[d.full_code]) return FULL_CODE_STATUS[d.full_code];
+  // Last resort: the timestamps the details always carry.
+  if (d.finished) return "F";
+  if (Array.isArray(d.cancellation) && d.cancellation.length) return "C";
+  if (instant(progress.start_trip)) return "E";
+  if (instant(progress.accepted_at) || hasDriver) return "A";
+  return null;
+}
+
 // GET /entregas/{id}/detalhes. Only what the panel shows is kept: the CPF and
 // the proof photo (30-minute URL) are dropped here (spec 15, edge cases).
 export function parseDetails(status: number, body: unknown): DetailsResult {
@@ -310,10 +338,13 @@ export function parseDetails(status: number, body: unknown): DetailsResult {
   const lastCancel = (cancellations[cancellations.length - 1] ?? null) as Record<string, unknown> | null;
   const km = Number(finished?.traveled_distance_km ?? finished?.finalized_distance_km);
 
+  const hasDriver = Boolean(driver && typeof driver === "object");
+
   return {
     ok: true,
+    status: detailsStatus(d, progress, hasDriver),
     driver:
-      driver && typeof driver === "object"
+      hasDriver && driver
         ? {
             name: text(driver.name, 120),
             phone: text(driver.phone, 30),
@@ -519,4 +550,47 @@ export async function deleteWebhook(config: MachineConfig, id: string, fetchImpl
   const data = result.body as { success?: unknown; message?: unknown } | null;
   if (result.status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(result.body, result.status) };
   return { ok: true, value: String(data.message ?? "ok") };
+}
+
+// --- stage 15: company payment methods (juma:check -- empresa) -----------------
+// GET /empresas lists the companies the login sees, with the payment methods
+// enabled for each (`tipos_pagamento`). Code 43 on POST /entregas means
+// MACHINE_PAYMENT_METHOD is not among them. Read-only.
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  D: "Dinheiro",
+  B: "Débito",
+  C: "Crédito",
+  X: "Pix",
+  P: "Picpay",
+  H: "Whatsapp",
+  F: "Faturado",
+  R: "Carteira de créditos",
+};
+
+export type CompanyInfo = { id: string; name: string; status: string | null; paymentMethods: string[] };
+
+export function parseCompanies(status: number, body: unknown): WebhookAdminResult<CompanyInfo[]> {
+  const data = (body as { success?: unknown; data?: unknown } | null) ?? null;
+  if (status !== 200 || data?.success !== true) return { ok: false, error: describeErrors(body, status) };
+  // No companies on the page: `data` is left out.
+  const list = Array.isArray(data.data) ? data.data : [];
+  return {
+    ok: true,
+    value: list.map((item) => {
+      const c = item as Record<string, unknown>;
+      return {
+        id: String(c.id ?? ""),
+        name: String(c.nome ?? ""),
+        status: typeof c.status_empresa === "string" ? c.status_empresa : null,
+        paymentMethods: Array.isArray(c.tipos_pagamento) ? c.tipos_pagamento.map((t) => String(t).toUpperCase()) : [],
+      };
+    }),
+  };
+}
+
+export async function listCompanies(config: MachineConfig, fetchImpl: Fetch = fetch): Promise<WebhookAdminResult<CompanyInfo[]>> {
+  const result = await call(fetchImpl, `${config.url}/empresas?limite=100`, { method: "GET", headers: machineHeaders(config) });
+  if ("error" in result) return { ok: false, error: result.error };
+  return parseCompanies(result.status, result.body);
 }

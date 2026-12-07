@@ -5,7 +5,9 @@ import {
   checkWebhookSignature,
   deleteWebhook,
   getWebhookStatus,
+  listCompanies,
   listWebhooks,
+  parseCompanies,
   parseStatusWebhook,
   parseWebhookList,
   registerStatusWebhook,
@@ -162,5 +164,32 @@ describe("webhook registration", () => {
     expect(remove.mock.calls[0][1].method).toBe("DELETE");
 
     expect(await deleteWebhook(config, "../entregas", remove)).toEqual({ ok: false, error: "id inválido" });
+  });
+});
+
+describe("company payment methods (juma:check -- empresa)", () => {
+  it("reads the company and its enabled payment methods", () => {
+    expect(
+      parseCompanies(200, {
+        success: true,
+        data: [{ id: "719", nome: "Cake 67", status_empresa: "A", tipos_pagamento: ["b", "C"], telefone: "(67) 0000-0000" }],
+      }),
+    ).toEqual({ ok: true, value: [{ id: "719", name: "Cake 67", status: "A", paymentMethods: ["B", "C"] }] });
+    // No companies on the page: Juma leaves `data` out.
+    expect(parseCompanies(200, { success: true })).toEqual({ ok: true, value: [] });
+    expect(parseCompanies(400, { success: false, errors: [{ code: 68, message: "sem permissão" }] })).toEqual({
+      ok: false,
+      error: "68: sem permissão",
+    });
+  });
+
+  it("calls the documented path", async () => {
+    const get = vi.fn().mockResolvedValue(reply(200, { success: true, data: [{ id: 1, nome: "Cake 67", tipos_pagamento: ["F"] }] }));
+    expect(await listCompanies(config, get)).toEqual({
+      ok: true,
+      value: [{ id: "1", name: "Cake 67", status: null, paymentMethods: ["F"] }],
+    });
+    expect(get.mock.calls[0][0]).toBe(`${config.url}/empresas?limite=100`);
+    expect(get.mock.calls[0][1].method).toBe("GET");
   });
 });

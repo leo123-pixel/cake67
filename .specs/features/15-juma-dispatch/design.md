@@ -26,7 +26,7 @@ courier_calls (uma linha por tentativa)
 
 As regras ficam no banco, como no resto dos pedidos (etapa 05): quem pode chamar, em que status, e "uma chamada ativa por pedido". O servidor só fala com a Juma. Os dados que vêm da Juma (número, entregador, valores, link) são gravados por uma função que só a service role executa, então a equipe não consegue forjar um entregador ou um valor final mexendo na requisição.
 
-## Banco · `20261207000100_courier_calls.sql`
+## Banco · `20261207183007_courier_calls.sql`
 
 A migration só acrescenta coisas (tabela, enum, funções e um trigger de guarda), então pode ir para o projeto **antes** do deploy sem afetar o site no ar.
 

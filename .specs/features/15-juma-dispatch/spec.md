@@ -149,7 +149,7 @@ Situações da Juma no painel:
 **Para a Juma:**
 
 - Qual `forma_pagamento` usar quando a empresa paga a corrida (D5)? "F" (Faturado) está habilitado para a Cake 67?
-- ~~Como cadastrar o webhook de status~~: está em `/pages/v2/entregas/webhooks/endpoint/post.md` (2026-12-07). Continua aberto: qual é a mensagem que entra no HMAC-SHA-512 do `Signature-V2` no webhook de **status** (no de posição é o corpo inteiro)? E o usuário "empresa" da Cake 67 pode cadastrar webhook de `status` (o campo `responsavel` fica automático)? (D12)
+- ~~Como cadastrar o webhook de status~~: está em `/pages/v2/entregas/webhooks/endpoint/post.md` (2026-12-07). Continua aberto: qual é a mensagem que entra no HMAC-SHA-512 do `Signature-V2` no webhook de **status** (no de posição é o corpo inteiro)? E o usuário "empresa" da Cake 67 pode cadastrar webhook de `status` (o campo `responsavel` fica automático)? (D12) **Em 2026-12-07** o cadastro com o login atual pediu `responsavel`, então ele não é "empresa": falta um usuário "empresa", ou a confirmação de que `solicitante` com o usuário atual só traz as entregas da Cake 67 e não as da central inteira.
 - Quanto custa cancelar depois do aceite? A documentação tem a ocorrência "taxa de cancelamento cobrada", mas não o valor.
 - ~~Significado dos `motivo_id`~~: está na documentação (T1, 2026-12-07).
 - Existe login de homologação para a Cake 67 (`api-vendas.taximachine.com.br`)? Na etapa 11 a resposta foi que não, mas a etapa 11 só fazia consultas; esta abre entregas reais.

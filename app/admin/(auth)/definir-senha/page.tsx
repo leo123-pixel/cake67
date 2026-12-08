@@ -5,7 +5,8 @@ import { PasswordForm } from "./password-form";
 
 export const metadata: Metadata = { title: "Definir senha" };
 
-// Reached through /auth/confirm, which already opened a session from the link.
+// Reached through /auth/confirm, which opens a session from the link once the
+// button there is pressed.
 export default async function SetPasswordPage() {
   const supabase = await createClient();
   const {

@@ -21,3 +21,13 @@ export async function createAuthLink(
   url.searchParams.set("next", "/admin/definir-senha");
   return { link: url.toString(), userId: data.user.id };
 }
+
+// Where /auth/confirm sends the user after the link is accepted: only panel
+// paths, never another site.
+export function confirmDestination(next: string | null | undefined): string {
+  return next?.startsWith("/admin/") && !next.startsWith("/admin//") ? next : "/admin";
+}
+
+export function isAuthLinkType(type: unknown): type is AuthLinkType {
+  return type === "invite" || type === "recovery";
+}

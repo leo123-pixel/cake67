@@ -62,7 +62,7 @@ Isso muda o critério 6 do Login na spec: o link continua levando a `/admin/defi
 
 ```
 middleware.ts                             renova sessão; /admin/* sem sessão → /admin/login
-app/auth/confirm/route.ts                 verifyOtp(token_hash, type) → next (só /admin/*)
+app/auth/confirm/page.tsx + actions.ts    botão → verifyOtp(token_hash, type) → next (só /admin/*)
 app/admin/(auth)/login/page.tsx           e-mail + senha
 app/admin/(auth)/definir-senha/page.tsx   nova senha (exige sessão do link)
 app/admin/(panel)/layout.tsx              getStaff(); menu por perfil; inativo → signOut
@@ -98,7 +98,7 @@ Padrão oficial do `@supabase/ssr` (`updateSession`): cria o client com cookies 
 
 ### `/auth/confirm`
 
-`GET ?token_hash&type=invite|recovery&next=/admin/definir-senha` → `verifyOtp` → redirect para `next` se começar com `/admin/`, senão `/admin`. Falha → `/admin/login?erro=link` ("Link inválido ou expirado. Peça um novo.").
+`GET ?token_hash&type=invite|recovery&next=/admin/definir-senha` só mostra uma página com o botão "Criar minha senha" (ou "Definir nova senha"); o `verifyOtp` roda no POST do botão (server action `confirmLink`) e redireciona para `next` se começar com `/admin/`, senão `/admin`. Falha → `/admin/login?erro=link` ("Link inválido ou expirado. Peça um novo."). **Atualizado em 2026-12-08:** antes o `verifyOtp` rodava no GET, e a prévia de link do WhatsApp abria o link primeiro e gastava o token de uso único; o funcionário recebia "Link inválido ou expirado" (L-026).
 
 ### Validação — `lib/validators/*.ts` (Zod, sem dependência de Next)
 

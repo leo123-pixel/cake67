@@ -3,7 +3,7 @@ import { isoToLocalInput, localInputToIso } from "@/lib/datetime";
 import { addonSchema, categorySchema } from "@/lib/validators/catalog";
 import { readForm, toFieldErrors } from "@/lib/validators/common";
 import { highlightSchema } from "@/lib/validators/highlight";
-import { productSchema, toProductRow } from "@/lib/validators/product";
+import { allowedProductTypes, isStoreProduct, productSchema, toProductRow } from "@/lib/validators/product";
 import { staffInviteSchema, staffUpdateSchema } from "@/lib/validators/staff";
 import { readHours, storeSchema, WEEK_DAYS } from "@/lib/validators/store";
 
@@ -168,6 +168,38 @@ describe("staff schemas", () => {
   it("drops the store of admins and normalizes the e-mail", () => {
     const invite = staffInviteSchema.parse({ name: "Ana", role: "admin", store_id: STORE, email: " Ana@Cake67.com " });
     expect(invite).toMatchObject({ email: "ana@cake67.com", store_id: null });
+  });
+
+  it("keeps 'Pode cadastrar produtos' only for attendants (stage 16)", () => {
+    const attendant = staffUpdateSchema.parse({ name: "Ana", role: "atendente", store_id: STORE, can_manage_products: "on" });
+    expect(attendant.can_manage_products).toBe(true);
+    const unchecked = staffUpdateSchema.parse({ name: "Ana", role: "atendente", store_id: STORE });
+    expect(unchecked.can_manage_products).toBe(false);
+    const admin = staffInviteSchema.parse({ name: "Ana", role: "admin", email: "a@b.co", can_manage_products: "on" });
+    expect(admin.can_manage_products).toBe(false);
+  });
+});
+
+describe("attendant store products (stage 16)", () => {
+  const OTHER = "2b7c8a5e-8f7a-4c1e-9c55-2f4d2b1a9e03";
+  const takesOrders = { id: STORE, accepts_made_to_order: true };
+  const showcaseOnly = { id: STORE, accepts_made_to_order: false };
+
+  it("offers made-to-order types only where the store takes orders", () => {
+    expect(allowedProductTypes(true)).toEqual(["vitrine", "vitrine_kg", "bolo_kg", "cento", "kit"]);
+    expect(allowedProductTypes(false)).toEqual(["vitrine", "vitrine_kg"]);
+  });
+
+  it("is the attendant's product only when sold only in their store", () => {
+    expect(isStoreProduct({ store_ids: [STORE], type: "vitrine" }, showcaseOnly)).toBe(true);
+    expect(isStoreProduct({ store_ids: [], type: "vitrine" }, showcaseOnly)).toBe(false);
+    expect(isStoreProduct({ store_ids: [OTHER], type: "vitrine" }, showcaseOnly)).toBe(false);
+    expect(isStoreProduct({ store_ids: [STORE, OTHER], type: "vitrine" }, showcaseOnly)).toBe(false);
+  });
+
+  it("leaves made-to-order products of a store without orders to the admin", () => {
+    expect(isStoreProduct({ store_ids: [STORE], type: "bolo_kg" }, showcaseOnly)).toBe(false);
+    expect(isStoreProduct({ store_ids: [STORE], type: "bolo_kg" }, takesOrders)).toBe(true);
   });
 });
 

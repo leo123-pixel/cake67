@@ -21,6 +21,13 @@ const ATTENDANT_SHORTCUTS = [
   { href: "/admin/estoque", title: "Estoque", text: "Somar, tirar e esgotar itens ao longo do dia" },
 ];
 
+// Attendant with "Pode cadastrar produtos" (stage 16).
+const PRODUCT_MANAGER_SHORTCUTS = [
+  ...ATTENDANT_SHORTCUTS,
+  { href: "/admin/produtos/novo", title: "Novo produto", text: "Cadastre itens novos da sua loja" },
+  { href: "/admin/produtos", title: "Produtos", text: "Preços, fotos e itens da sua loja no site" },
+];
+
 const COUNT_ORDER: OrderStatus[] = ["novo", "confirmado", "em_producao", "pronto", "entregue", "cancelado", "expirado"];
 
 type Props = { searchParams: Promise<{ loja?: string }> };
@@ -43,7 +50,7 @@ export default async function PanelHome({ searchParams }: Props) {
   ]);
   const store = isAdmin ? stores?.find((s) => s.slug === loja) : undefined;
   const { pending, counts, outToday } = await getDashboard(supabase, todayInCampoGrande(), store?.id);
-  const shortcuts = isAdmin ? ADMIN_SHORTCUTS : ATTENDANT_SHORTCUTS;
+  const shortcuts = isAdmin ? ADMIN_SHORTCUTS : staff.canManageProducts ? PRODUCT_MANAGER_SHORTCUTS : ATTENDANT_SHORTCUTS;
 
   return (
     <section className="space-y-8">

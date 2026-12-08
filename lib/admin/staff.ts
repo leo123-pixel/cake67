@@ -24,7 +24,10 @@ export async function findAuthUserByEmail(admin: Client, email: string) {
 // whether the person ever signed in (read with the service role).
 export async function listTeam(supabase: Client, admin: Client) {
   const [{ data: staff, error }, users] = await Promise.all([
-    supabase.from("staff").select("user_id, name, role, store_id, active, store:stores(name)").order("name"),
+    supabase
+      .from("staff")
+      .select("user_id, name, role, store_id, active, can_manage_products, store:stores(name)")
+      .order("name"),
     listAuthUsers(admin),
   ]);
   if (error) throw new Error(`Could not load staff: ${error.message}`);

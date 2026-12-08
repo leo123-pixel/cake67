@@ -13,33 +13,52 @@ type StoreOption = { id: string; name: string };
 
 const LINK_MESSAGE = "Seu acesso ao painel da Cake 67. Abra o link para definir sua senha:";
 
-function RoleAndStore({ prefix, role, storeId, stores, errors }: {
+function RoleAndStore({ prefix, role, storeId, canManageProducts, stores, errors }: {
   prefix: string;
   role: string;
   storeId: string | null;
+  canManageProducts: boolean;
   stores: StoreOption[];
   errors: Record<string, string[]>;
 }) {
   const [current, setCurrent] = useState(role);
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Perfil" name={`${prefix}-role`} errors={errors.role}>
-        <select id={`${prefix}-role`} name="role" value={current} onChange={(e) => setCurrent(e.target.value)} className="field-input">
-          <option value="atendente">Atendente</option>
-          <option value="admin">Administrador</option>
-        </select>
-      </Field>
-      {current === "atendente" && (
-        <Field label="Loja" name={`${prefix}-store`} errors={errors.store_id}>
-          <select id={`${prefix}-store`} name="store_id" defaultValue={storeId ?? ""} className="field-input">
-            <option value="">Escolha…</option>
-            {stores.map((store) => (
-              <option key={store.id} value={store.id}>
-                {store.name}
-              </option>
-            ))}
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Perfil" name={`${prefix}-role`} errors={errors.role}>
+          <select id={`${prefix}-role`} name="role" value={current} onChange={(e) => setCurrent(e.target.value)} className="field-input">
+            <option value="atendente">Atendente</option>
+            <option value="admin">Administrador</option>
           </select>
         </Field>
+        {current === "atendente" && (
+          <Field label="Loja" name={`${prefix}-store`} errors={errors.store_id}>
+            <select id={`${prefix}-store`} name="store_id" defaultValue={storeId ?? ""} className="field-input">
+              <option value="">Escolha…</option>
+              {stores.map((store) => (
+                <option key={store.id} value={store.id}>
+                  {store.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+      </div>
+      {current === "atendente" && (
+        <label className="flex min-h-11 items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="can_manage_products"
+            defaultChecked={canManageProducts}
+            className="mt-0.5 size-5 shrink-0 accent-olive"
+          />
+          <span>
+            Pode cadastrar produtos da loja
+            <span className="block text-cocoa-soft">
+              Cria e edita produtos vendidos só nessa loja, com preço e fotos. Não exclui produtos nem mexe nos das outras lojas.
+            </span>
+          </span>
+        </label>
       )}
     </div>
   );
@@ -67,6 +86,7 @@ function InviteForm({ stores }: { stores: StoreOption[] }) {
           prefix="invite"
           role={String(echoed?.role ?? "atendente")}
           storeId={(echoed?.store_id as string) || null}
+          canManageProducts={echoed?.can_manage_products === "on"}
           stores={stores}
           errors={errors}
         />
@@ -103,6 +123,7 @@ function MemberRow({ member, stores, isSelf }: { member: TeamMember; stores: Sto
         <span className="text-sm text-cocoa-soft">{member.email}</span>
         {!member.active && <StatusBadge tone="gray">Desativado</StatusBadge>}
         {member.active && member.invitePending && <StatusBadge tone="amber">Convite pendente</StatusBadge>}
+        {member.role === "atendente" && member.can_manage_products && <StatusBadge tone="gray">Cadastra produtos</StatusBadge>}
       </div>
 
       <form key={round} action={action} className="space-y-3">
@@ -114,6 +135,7 @@ function MemberRow({ member, stores, isSelf }: { member: TeamMember; stores: Sto
           prefix={prefix}
           role={member.role}
           storeId={member.store_id}
+          canManageProducts={member.can_manage_products}
           stores={stores}
           errors={state.fieldErrors ?? {}}
         />

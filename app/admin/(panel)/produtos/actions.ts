@@ -4,27 +4,69 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { dbFailure, isUniqueViolation, nextSort, uniqueSlug } from "@/lib/admin/common";
-import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
-import { getAdminProduct } from "@/lib/admin/products";
+import { getAdminContext, getProductManagerContext, NOT_ALLOWED, productStoreId } from "@/lib/auth";
+import { getAdminProduct, getManagedStore, type ManagedStore } from "@/lib/admin/products";
 import { PRODUCT_BUCKET } from "@/lib/images";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
-import { productCategoryProblem, productSchema, toProductRow } from "@/lib/validators/product";
+import {
+  allowedProductTypes,
+  isStoreProduct,
+  productCategoryProblem,
+  productSchema,
+  toProductRow,
+} from "@/lib/validators/product";
 
 const ARRAY_FIELDS = ["store_ids", "weights_kg", "addon_ids"];
+
+const uuid = z.uuid();
+
+// Admin, or an attendant who manages the products of their store (stage 16).
+// store = null for admins; the attendant's store otherwise.
+async function getProductContext() {
+  const context = await getProductManagerContext();
+  if (!context) return null;
+  const storeId = productStoreId(context.staff);
+  if (!storeId) return { ...context, store: null };
+  const store = await getManagedStore(context.supabase, storeId);
+  return store ? { ...context, store } : null;
+}
+
+type ProductContext = NonNullable<Awaited<ReturnType<typeof getProductContext>>>;
+
+// Admins edit every product; the attendant only those sold only in their
+// store. The database enforces the same rule (RLS), this gives a clear answer.
+async function canEditProduct({ supabase, store }: ProductContext, productId: string): Promise<boolean> {
+  if (!uuid.safeParse(productId).success) return false;
+  if (!store) return true;
+  const { data } = await supabase.from("products").select("store_ids, type").eq("id", productId).maybeSingle();
+  return Boolean(data && isStoreProduct(data, store));
+}
+
+function typeProblem(store: ManagedStore | null, type: Parameters<typeof isStoreProduct>[0]["type"]): string | null {
+  if (!store || allowedProductTypes(store.accepts_made_to_order).includes(type)) return null;
+  return `A ${store.name} não aceita encomenda: use Unitário ou Bolo inteiro`;
+}
 
 export async function saveProduct(
   productId: string | null,
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const context = await getAdminContext();
+  const context = await getProductContext();
   if (!context) return NOT_ALLOWED;
+  if (productId && !(await canEditProduct(context, productId))) return NOT_ALLOWED;
 
   const values = readForm(formData, ARRAY_FIELDS);
   const parsed = productSchema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
 
-  const { supabase } = context;
+  const { supabase, store } = context;
+  // The attendant's products are always sold only in their store.
+  if (store) parsed.data.store_ids = [store.id];
+  const wrongType = typeProblem(store, parsed.data.type);
+  if (wrongType) {
+    return { ok: false, message: "Confira os campos destacados.", fieldErrors: { type: [wrongType] }, values };
+  }
   const { data: category } = await supabase.from("categories").select("kind").eq("id", parsed.data.category_id).maybeSingle();
   const categoryProblem = productCategoryProblem(parsed.data.type, category?.kind ?? null);
   if (categoryProblem) {
@@ -34,8 +76,9 @@ export async function saveProduct(
   let id = productId;
 
   if (id) {
-    const { error } = await supabase.from("products").update(row).eq("id", id);
+    const { data: updated, error } = await supabase.from("products").update(row).eq("id", id).select("id");
     if (error) return { ...dbFailure("updateProduct", error), values };
+    if (updated.length === 0) return { ...NOT_ALLOWED, values };
   } else {
     const insert = async () =>
       supabase
@@ -67,10 +110,8 @@ export async function saveProduct(
 
 // --- photos ---------------------------------------------------------------
 
-const uuid = z.uuid();
-
 export async function addProductImage(productId: string, path: string): Promise<ActionState> {
-  const context = await getAdminContext();
+  const context = await getProductContext();
   if (!context) return NOT_ALLOWED;
 
   const expected = new RegExp(`^products/${productId}/[0-9a-f-]{36}\\.webp$`);
@@ -101,12 +142,13 @@ export async function addProductImage(productId: string, path: string): Promise<
 }
 
 export async function updateImageAlt(imageId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const context = await getAdminContext();
+  const context = await getProductContext();
   if (!context) return NOT_ALLOWED;
 
   const alt = String(formData.get("alt") ?? "").trim().slice(0, 200);
-  const { error } = await context.supabase.from("product_images").update({ alt }).eq("id", imageId);
+  const { data, error } = await context.supabase.from("product_images").update({ alt }).eq("id", imageId).select("id");
   if (error) return dbFailure("updateImageAlt", error);
+  if (data.length === 0) return NOT_ALLOWED;
   return { ok: true, message: "Salvo." };
 }
 
@@ -139,12 +181,14 @@ function revalidateCatalog() {
 
 // "Ativar / desativar" from the lists: same as the "Mostrar no site" checkbox.
 export async function setProductActive(productId: string, active: boolean): Promise<ActionState> {
-  const context = await getAdminContext();
+  const context = await getProductContext();
   if (!context) return NOT_ALLOWED;
   if (!uuid.safeParse(productId).success) return { ok: false, message: "Produto inválido." };
+  if (!(await canEditProduct(context, productId))) return NOT_ALLOWED;
 
-  const { error } = await context.supabase.from("products").update({ active }).eq("id", productId);
+  const { data, error } = await context.supabase.from("products").update({ active }).eq("id", productId).select("id");
   if (error) return dbFailure("setProductActive", error);
+  if (data.length === 0) return NOT_ALLOWED;
 
   revalidateCatalog();
   return { ok: true };
@@ -154,9 +198,10 @@ export async function setProductActive(productId: string, active: boolean): Prom
 // site until reviewed. Photos are copied to the new product's own folder so
 // deleting either product never removes the other's files.
 export async function duplicateProduct(productId: string): Promise<ActionState> {
-  const context = await getAdminContext();
+  const context = await getProductContext();
   if (!context) return NOT_ALLOWED;
   if (!uuid.safeParse(productId).success) return { ok: false, message: "Produto inválido." };
+  if (!(await canEditProduct(context, productId))) return NOT_ALLOWED;
 
   const { supabase } = context;
   const detail = await getAdminProduct(supabase, productId);
@@ -217,7 +262,7 @@ export async function duplicateProduct(productId: string): Promise<ActionState> 
 }
 
 export async function removeProductImage(imageId: string): Promise<ActionState> {
-  const context = await getAdminContext();
+  const context = await getProductContext();
   if (!context) return NOT_ALLOWED;
 
   const { supabase } = context;

@@ -11,6 +11,9 @@ export type Staff = {
   role: Enums<"staff_role">;
   storeId: string | null;
   active: boolean;
+  // Admin: always. Attendant: "Pode cadastrar produtos" (stage 16), only
+  // products sold only in their store.
+  canManageProducts: boolean;
 };
 
 // Signed-in user and their staff row (read through RLS "staff reads own row").
@@ -26,7 +29,7 @@ export const getSession = cache(async () => {
 
   const { data, error } = await supabase
     .from("staff")
-    .select("name, role, store_id, active")
+    .select("name, role, store_id, active, can_manage_products")
     .eq("user_id", claims.sub)
     .maybeSingle();
   if (error) throw new Error(`Could not load staff: ${error.message}`);
@@ -38,6 +41,7 @@ export const getSession = cache(async () => {
     role: data.role,
     storeId: data.store_id,
     active: data.active,
+    canManageProducts: data.role === "admin" || (data.can_manage_products && data.store_id !== null),
   };
   return { supabase, staff };
 });
@@ -57,6 +61,19 @@ export async function requireAdmin() {
   return context;
 }
 
+// Products screen: admins, and attendants allowed to manage their store's
+// products (stage 16). The database limits what the attendant can touch.
+export async function requireProductManager() {
+  const context = await requireStaff();
+  if (!context.staff.canManageProducts) redirect("/admin/sem-permissao");
+  return context;
+}
+
+// Store whose products the attendant manages; null = admin (every product).
+export function productStoreId(staff: Staff): string | null {
+  return staff.role === "admin" ? null : staff.storeId;
+}
+
 // For Server Actions open to any active staff (stock). Store-level
 // authorization is enforced by the database functions.
 export async function getStaffContext() {
@@ -69,6 +86,12 @@ export async function getStaffContext() {
 export async function getAdminContext() {
   const session = await getSession();
   if (!session?.staff?.active || session.staff.role !== "admin") return null;
+  return { supabase: session.supabase, staff: session.staff };
+}
+
+export async function getProductManagerContext() {
+  const session = await getSession();
+  if (!session?.staff?.active || !session.staff.canManageProducts) return null;
   return { supabase: session.supabase, staff: session.staff };
 }
 

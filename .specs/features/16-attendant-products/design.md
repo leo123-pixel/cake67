@@ -2,7 +2,7 @@
 
 **Spec**: `spec.md`
 
-## Banco (`supabase/migrations/20261208210000_attendant_products.sql`)
+## Banco (`supabase/migrations/20261208211918_attendant_products.sql`)
 
 - `staff.can_manage_products boolean not null default false`. A coluna herda os GRANTs da tabela; quem muda é só o admin (policy "admin manages staff").
 - Funções `security definer`, `search_path = ''`, só para `authenticated`:

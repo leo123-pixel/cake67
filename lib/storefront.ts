@@ -186,7 +186,7 @@ export async function getProductPage(slug: string): Promise<ProductPage | null> 
   const supabase = await createPublicClient();
   const { data: product, error } = await supabase
     .from("products")
-    .select("id, slug, name, description, type, price_cents, store_ids, product_images(path, alt, sort), category:categories(kind)")
+    .select("id, slug, name, description, type, price_cents, store_ids, product_images(path, alt, sort), delivery_only")
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(`Could not load product: ${error.message}`);
@@ -219,7 +219,7 @@ export async function getProductPage(slug: string): Promise<ProductPage | null> 
     description: product.description,
     type: product.type,
     priceCents: product.price_cents,
-    delivery: product.category?.kind === "delivery",
+    delivery: product.delivery_only,
     images: [...product.product_images]
       .sort((a, b) => a.sort - b.sort)
       .map((image) => ({ url: productImageUrl(image.path), alt: image.alt || product.name })),

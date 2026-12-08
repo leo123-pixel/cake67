@@ -133,19 +133,20 @@ export function toMenuPieces(pieces: { id: string; weightG: number }[], pricePer
   return pieces.map((piece) => ({ ...piece, priceCents: piecePriceCents(pricePerKgCents, piece.weightG) }));
 }
 
-// Stage 13: the delivery menu is the same shape, in categories of kind
-// "delivery" (unit products only).
+// Stage 13: the delivery menu is the same shape. Stage 17 (AD-032): it holds
+// the products of type Delivery (delivery_only), under any category; the
+// vitrine holds the other showcase products of vitrine categories.
 async function loadVitrineCategories(kind: "vitrine" | "delivery") {
   const supabase = await createPublicClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("categories")
     .select(
       "id, slug, name, products(id, slug, name, description, price_cents, sort, type, store_ids, product_images(path, alt, sort))",
     )
-    .eq("kind", kind)
     .in("products.type", kind === "vitrine" ? ["vitrine", "vitrine_kg"] : ["vitrine"])
-    .order("sort")
-    .order("sort", { referencedTable: "products" });
+    .eq("products.delivery_only", kind === "delivery");
+  if (kind === "vitrine") query = query.eq("kind", "vitrine");
+  const { data, error } = await query.order("sort").order("sort", { referencedTable: "products" });
 
   if (error) throw new Error(`Could not load menu: ${error.message}`);
   return data;

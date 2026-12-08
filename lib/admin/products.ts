@@ -20,7 +20,7 @@ export async function listAdminProducts(
 ) {
   let query = supabase
     .from("products")
-    .select("id, name, type, price_cents, price_pending, active, category:categories(name), product_images(path, sort)")
+    .select("id, name, type, delivery_only, price_cents, price_pending, active, category:categories(name), product_images(path, sort)")
     .order("name");
   // Exactly {store}: a product of several stores (or all) is not the attendant's.
   if (filters.storeId) query = query.filter("store_ids", "eq", `{${filters.storeId}}`);

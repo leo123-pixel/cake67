@@ -87,12 +87,13 @@ describe("cart parts (stage 14)", () => {
 });
 
 describe("delivery categories in the panel", () => {
-  it("accepts the delivery kind", () => {
+  it("still reads the old delivery kind (stage 17 keeps it until emptied)", () => {
     expect(categorySchema.safeParse({ name: "Delivery doces", kind: "delivery" }).success).toBe(true);
   });
 
-  it("takes only unit products", () => {
-    expect(productCategoryProblem("vitrine", "delivery")).toBeNull();
+  it("takes only Delivery products in an old delivery category (stage 17)", () => {
+    expect(productCategoryProblem("delivery", "delivery")).toBeNull();
+    expect(productCategoryProblem("vitrine", "delivery")).not.toBeNull();
     expect(productCategoryProblem("vitrine_kg", "delivery")).not.toBeNull();
     expect(productCategoryProblem("bolo_kg", "delivery")).not.toBeNull();
     expect(productCategoryProblem("kit", "delivery")).not.toBeNull();

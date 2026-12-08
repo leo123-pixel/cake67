@@ -17,14 +17,17 @@ import {
   updateCategory,
 } from "./actions";
 
-const KIND_LABELS = { vitrine: "Vitrine", encomenda: "Encomenda", delivery: "Delivery" } as const;
+const KIND_LABELS = { vitrine: "Vitrine", encomenda: "Encomenda", delivery: "Delivery (antiga)" } as const;
 
+// Stage 17 (AD-032): the delivery menu comes from products of type Delivery,
+// in any category. "Delivery" stays only on the old categories of that kind,
+// until their products move and they are deleted.
 function KindSelect({ id, defaultValue }: { id: string; defaultValue?: string }) {
   return (
     <select id={id} name="kind" defaultValue={defaultValue ?? "vitrine"} className="field-input">
-      <option value="vitrine">Vitrine (pronta entrega, só retirada)</option>
+      <option value="vitrine">Vitrine (pronta entrega)</option>
       <option value="encomenda">Encomenda</option>
-      <option value="delivery">Delivery (só entrega)</option>
+      {defaultValue === "delivery" && <option value="delivery">Delivery (antiga: só produtos Delivery)</option>}
     </select>
   );
 }

@@ -8,6 +8,7 @@ import { categorySchema } from "@/lib/validators/catalog";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
 
 const FOREIGN_KEY_VIOLATION = "23503";
+const NO_NEW_DELIVERY_CATEGORY = "Para o delivery, escolha o tipo Delivery no produto; a categoria pode ser de vitrine";
 
 export async function createCategory(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const context = await getAdminContext();
@@ -15,6 +16,10 @@ export async function createCategory(_prev: ActionState, formData: FormData): Pr
 
   const parsed = categorySchema.safeParse({ ...readForm(formData), active: "on" });
   if (!parsed.success) return invalid(parsed.error);
+  // Stage 17 (AD-032): delivery is a product type now, in any category.
+  if (parsed.data.kind === "delivery") {
+    return { ok: false, message: "Confira os campos destacados.", fieldErrors: { kind: [NO_NEW_DELIVERY_CATEGORY] } };
+  }
 
   const { supabase } = context;
   const row = {

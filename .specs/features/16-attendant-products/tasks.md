@@ -1,7 +1,7 @@
 # 16 · Atendente que cadastra produtos da própria loja — Tasks
 
 **Design**: `.specs/features/16-attendant-products/design.md`
-**Status**: In Progress (2026-12-08)
+**Status**: Deployed (2026-12-08)
 
 | Tarefa | Status | Notas |
 |---|---|---|
@@ -12,4 +12,4 @@
 | T5 Usuários: opção "Pode cadastrar produtos" | ✅ | caixa no convite e na edição, só com perfil Atendente; selo "Cadastra produtos" |
 | T6 Menu e atalhos | ✅ | "Produtos" no menu; "Novo produto" e "Produtos" no início |
 | T7 Testes unitários e de integração | ✅ | unitários em `validators.test.ts` (383 no total); `tests/integration/attendant-products.test.ts` escrito, falta o Leonardo rodar `npm run test:integration` depois da migration |
-| T8 SPEC §8, STATE (AD-031), verificação, PR | ⏳ | SPEC §4 e §8 e STATE atualizados; `lint`, `typecheck`, `test` e `build` passando |
+| T8 SPEC §8, STATE (AD-031), verificação, PR | ✅ | SPEC §4 e §8 e STATE atualizados; `lint`, `typecheck`, `test` e `build` passando. PR #61 mergeado e em produção em 2026-12-08, sem erros nos logs. Falta: `npm run test:integration` e conferir com a atendente da Jeribá |

@@ -44,7 +44,7 @@ async function canEditProduct({ supabase, store }: ProductContext, productId: st
 
 function typeProblem(store: ManagedStore | null, type: Parameters<typeof isStoreProduct>[0]["type"]): string | null {
   if (!store || allowedProductTypes(store.accepts_made_to_order).includes(type)) return null;
-  return `A ${store.name} não aceita encomenda: use Unitário ou Bolo inteiro`;
+  return `A ${store.name} não aceita encomenda: use Unitário, Delivery ou Bolo inteiro`;
 }
 
 export async function saveProduct(
@@ -216,6 +216,7 @@ export async function duplicateProduct(productId: string): Promise<ActionState> 
         category_id: source.category_id,
         description: source.description,
         type: source.type,
+        delivery_only: source.delivery_only,
         price_cents: source.price_cents,
         price_pending: source.price_pending,
         min_qty: source.min_qty,

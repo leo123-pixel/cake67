@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TablesInsert } from "@/lib/database.types";
+import type { Enums, TablesInsert } from "@/lib/database.types";
 import { parseBRL } from "@/lib/money";
 import { checkbox, requiredText } from "./common";
 
@@ -21,6 +21,11 @@ const common = {
 };
 
 const vitrine = z.object({ ...common, type: z.literal("vitrine") });
+
+// Stage 17 (AD-032): "Delivery" is a type in the form only. It is saved as a
+// unit product (type vitrine, stock per store) with delivery_only on, so it
+// shows in the delivery menu, under any category, and never in the vitrine.
+const delivery = z.object({ ...common, type: z.literal("delivery") });
 
 // Whole cake sold by weight in the showcase: price is per kg (stage 10).
 const vitrineKg = z.object({ ...common, type: z.literal("vitrine_kg") });
@@ -58,7 +63,7 @@ const kit = z.object({
 });
 
 export const productSchema = z
-  .discriminatedUnion("type", [vitrine, vitrineKg, boloKg, cento, kit], {
+  .discriminatedUnion("type", [vitrine, delivery, vitrineKg, boloKg, cento, kit], {
     error: "Escolha o tipo do produto",
   })
   .superRefine((product, ctx) => {
@@ -72,6 +77,19 @@ export const productSchema = z
 
 export type ProductInput = z.output<typeof productSchema>;
 
+// Type chosen in the form: the product types plus "delivery" (stage 17).
+export type FormProductType = ProductInput["type"];
+
+// The column the form type is saved as.
+export function storedProductType(type: FormProductType): Enums<"product_type"> {
+  return type === "delivery" ? "vitrine" : type;
+}
+
+// The form type of a saved product.
+export function formProductType(product: { type: Enums<"product_type">; delivery_only: boolean }): FormProductType {
+  return product.delivery_only ? "delivery" : product.type;
+}
+
 type ProductRow = Omit<TablesInsert<"products">, "slug">;
 
 // Maps validated input to columns, clearing fields that do not apply to the type.
@@ -80,7 +98,8 @@ export function toProductRow(input: ProductInput): ProductRow {
     name: input.name,
     category_id: input.category_id,
     description: input.description,
-    type: input.type,
+    type: storedProductType(input.type),
+    delivery_only: input.type === "delivery",
     price_cents: input.price_cents,
     price_pending: input.price_pending,
     active: input.active,
@@ -107,28 +126,30 @@ export function toProductRow(input: ProductInput): ProductRow {
     case "kit":
       return { ...row, kit_contents: input.kit_contents, lead_time_hours: input.lead_time_hours };
     case "vitrine":
+    case "delivery":
     case "vitrine_kg":
       return row;
   }
 }
 
-// Category kinds each product type may live in. Stage 13 (AD-022): delivery
-// categories take only unit products, with stock, like the vitrine.
+// Category kinds each product type may live in. Stage 17 (AD-032): a
+// delivery product goes in any category; the old categories of kind
+// "delivery" (stage 13) take only delivery products until they are emptied.
 export function productCategoryProblem(
-  type: ProductInput["type"],
+  type: FormProductType,
   kind: "vitrine" | "encomenda" | "delivery" | null,
 ): string | null {
   if (type === "vitrine_kg" && kind !== "vitrine") return "Bolo inteiro da vitrine precisa de uma categoria de vitrine";
-  if (kind === "delivery" && type !== "vitrine") return "Categoria de delivery aceita só produto do tipo Unitário (vitrine ou delivery)";
+  if (kind === "delivery" && type !== "delivery") return "Essa categoria é só do delivery: escolha o tipo Delivery";
   return null;
 }
 
 // --- stage 16: attendant who manages their store's products -----------------
 
-type ProductType = ProductInput["type"];
+type ProductType = FormProductType;
 
-const ALL_TYPES: ProductType[] = ["vitrine", "vitrine_kg", "bolo_kg", "cento", "kit"];
-const SHOWCASE_TYPES: ProductType[] = ["vitrine", "vitrine_kg"];
+const ALL_TYPES: ProductType[] = ["vitrine", "delivery", "vitrine_kg", "bolo_kg", "cento", "kit"];
+const SHOWCASE_TYPES: ProductType[] = ["vitrine", "delivery", "vitrine_kg"];
 
 // Types an attendant may create: made-to-order ones only where the store takes
 // orders in advance (AD-024). Mirrors can_hold_store_product in the database.

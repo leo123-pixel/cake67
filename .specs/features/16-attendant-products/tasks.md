@@ -11,5 +11,5 @@
 | T4 Formulário, lista e ações | ✅ | lista filtrada por `store_ids = {loja}`; formulário com a loja fixa e tipos da loja; sem Excluir para o atendente; produto de fora → `/admin/sem-permissao` |
 | T5 Usuários: opção "Pode cadastrar produtos" | ✅ | caixa no convite e na edição, só com perfil Atendente; selo "Cadastra produtos" |
 | T6 Menu e atalhos | ✅ | "Produtos" no menu; "Novo produto" e "Produtos" no início |
-| T7 Testes unitários e de integração | ✅ | unitários em `validators.test.ts` (383 no total); `tests/integration/attendant-products.test.ts` escrito, falta o Leonardo rodar `npm run test:integration` depois da migration |
-| T8 SPEC §8, STATE (AD-031), verificação, PR | ✅ | SPEC §4 e §8 e STATE atualizados; `lint`, `typecheck`, `test` e `build` passando. PR #61 mergeado e em produção em 2026-12-08, sem erros nos logs. Falta: `npm run test:integration` e conferir com a atendente da Jeribá |
+| T7 Testes unitários e de integração | ✅ | unitários em `validators.test.ts` (383 no total); `tests/integration/attendant-products.test.ts` escrito; `npm run test:integration` passou inteiro (Leonardo, 2026-12-08) |
+| T8 SPEC §8, STATE (AD-031), verificação, PR | ✅ | SPEC §4 e §8 e STATE atualizados; `lint`, `typecheck`, `test` e `build` passando. PR #61 mergeado e em produção em 2026-12-08, sem erros nos logs. `npm run test:integration` passou (Leonardo, 2026-12-08). Falta conferir com a atendente da Jeribá |

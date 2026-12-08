@@ -6,24 +6,39 @@ import { Field, FormMessage } from "@/components/admin/field";
 import { useAdminForm } from "@/components/admin/use-admin-form";
 import { MoneyInput } from "@/components/admin/money-input";
 import { SubmitButton } from "@/components/admin/submit-button";
-import type { Enums, Tables } from "@/lib/database.types";
+import type { Tables } from "@/lib/database.types";
 import type { ManagedStore, ProductFormOptions } from "@/lib/admin/products";
 import { CAKE_SIZES, CATALOG_WEIGHTS, sizeName } from "@/lib/cake";
 import { centsToInput } from "@/lib/money";
-import { allowedProductTypes } from "@/lib/validators/product";
+import { allowedProductTypes, formProductType, type FormProductType } from "@/lib/validators/product";
 
-type ProductType = Enums<"product_type">;
+type ProductType = FormProductType;
 
+// Option order in the Tipo list. "Delivery" is a unit product sold only in
+// the delivery menu (stage 17, AD-032).
 const TYPE_LABELS: Record<ProductType, string> = {
-  vitrine: "Unitário (vitrine ou delivery)",
+  vitrine: "Unitário (vitrine)",
+  delivery: "Delivery",
   vitrine_kg: "Bolo inteiro (vitrine, por peso)",
   bolo_kg: "Bolo por kg (encomenda)",
   cento: "Cento (encomenda)",
   kit: "Kit festa (encomenda)",
 };
 
+const TYPE_HINTS: Partial<Record<ProductType, string>> = {
+  vitrine: "Aparece na vitrine da loja, só para retirada.",
+  delivery: "Aparece só no Delivery, na aba da categoria escolhida.",
+};
+
+const KIND_GROUPS = [
+  { kind: "vitrine", label: "Vitrine" },
+  { kind: "encomenda", label: "Encomenda" },
+  { kind: "delivery", label: "Delivery (antiga: mova os produtos e exclua)" },
+] as const;
+
 const PRICE_LABELS: Record<ProductType, string> = {
   vitrine: "Preço unitário",
+  delivery: "Preço unitário",
   vitrine_kg: "Preço por kg",
   bolo_kg: "Preço por kg",
   cento: "Preço do cento",
@@ -58,7 +73,7 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
   const errors = state.fieldErrors ?? {};
 
   const [type, setType] = useState<ProductType>(
-    (echoed?.type as ProductType | undefined) ?? product?.type ?? "vitrine",
+    (echoed?.type as ProductType | undefined) ?? (product ? formProductType(product) : "vitrine"),
   );
 
   const storeIds = list("store_ids", product?.store_ids ?? []);
@@ -101,14 +116,22 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
               <option value="" disabled>
                 Escolha…
               </option>
-              {options.categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
+              {KIND_GROUPS.map((group) => {
+                const categories = options.categories.filter((category) => category.kind === group.kind);
+                if (categories.length === 0) return null;
+                return (
+                  <optgroup key={group.kind} label={group.label}>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
           </Field>
-          <Field label="Tipo" name="type" errors={errors.type}>
+          <Field label="Tipo" name="type" errors={errors.type} hint={TYPE_HINTS[type]}>
             <select
               id="type"
               name="type"
@@ -228,7 +251,7 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
         </fieldset>
       )}
 
-      {type !== "vitrine" && type !== "vitrine_kg" && (
+      {type !== "vitrine" && type !== "delivery" && type !== "vitrine_kg" && (
         <Field label="Antecedência mínima (horas)" name="lead_time_hours" errors={errors.lead_time_hours}>
           <input id="lead_time_hours" name="lead_time_hours" type="number" min={0} step={1} defaultValue={leadTime} className="field-input sm:max-w-40" />
         </Field>

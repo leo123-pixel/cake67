@@ -198,6 +198,7 @@ export type Database = {
           price_pending: boolean;
           active: boolean;
           featured: boolean;
+          delivery_only: boolean;
           sort: number;
           min_qty: number | null;
           step_qty: number | null;
@@ -218,6 +219,7 @@ export type Database = {
           price_pending?: boolean;
           active?: boolean;
           featured?: boolean;
+          delivery_only?: boolean;
           sort?: number;
           min_qty?: number | null;
           step_qty?: number | null;

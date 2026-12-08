@@ -133,3 +133,45 @@ describe.skipIf(!configured)("delivery menu (stage 13)", () => {
     expect(error).not.toBeNull();
   });
 });
+
+// Stage 17 (AD-032): the product, not the category, says it is delivery.
+describe.skipIf(!configured)("delivery product type (stage 17)", () => {
+  it("shows a Delivery product of a vitrine category only in the delivery menu", async () => {
+    const menu = (deliveryOnly: boolean) =>
+      anon!
+        .from("categories")
+        .select("id, products(id)")
+        .eq("id", deliveryProduct!.categoryId)
+        .eq("products.delivery_only", deliveryOnly)
+        .single();
+    const [vitrine, delivery] = await Promise.all([menu(false), menu(true)]);
+    expect(vitrine.data!.products.map((p) => p.id)).not.toContain(ids.delivery);
+    expect(delivery.data!.products.map((p) => p.id)).toContain(ids.delivery);
+  });
+
+  it("refuses the flag on anything but a unit product", async () => {
+    const { data: cake } = await service!.from("products").select("id").eq("type", "bolo_kg").limit(1).single();
+    const { error } = await service!.from("products").update({ delivery_only: true }).eq("id", cake!.id);
+    expect(error?.code).toBe("23514");
+  });
+
+  it("still treats an unflagged product of an old delivery category as delivery", async () => {
+    const { data: category } = await service!
+      .from("categories")
+      .insert({ slug: `qa-old-delivery-${run}`, name: `QA old delivery ${run}`, kind: "delivery", active: true })
+      .select("id")
+      .single();
+    const { data: product } = await service!
+      .from("products")
+      .insert({ slug: `qa-old-delivery-${run}`, name: `QA old ${run}`, category_id: category!.id, type: "vitrine", price_cents: 900 })
+      .select("id")
+      .single();
+    try {
+      const { data } = await anon!.rpc("quote_order", { p_store_id: ids.store, p_items: [{ product_id: product!.id, qty: 1 }] });
+      expect((data as { channel: string }).channel).toBe("delivery");
+    } finally {
+      await service!.from("products").delete().eq("id", product!.id);
+      await service!.from("categories").delete().eq("id", category!.id);
+    }
+  });
+});

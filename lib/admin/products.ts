@@ -13,11 +13,17 @@ function likePattern(text: string) {
   return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-export async function listAdminProducts(supabase: Client, filters: { categoryId?: string; search?: string }) {
+// storeId: only products sold only in that store (attendant, stage 16).
+export async function listAdminProducts(
+  supabase: Client,
+  filters: { categoryId?: string; search?: string; storeId?: string | null },
+) {
   let query = supabase
     .from("products")
     .select("id, name, type, price_cents, price_pending, active, category:categories(name), product_images(path, sort)")
     .order("name");
+  // Exactly {store}: a product of several stores (or all) is not the attendant's.
+  if (filters.storeId) query = query.filter("store_ids", "eq", `{${filters.storeId}}`);
   if (filters.categoryId) query = query.eq("category_id", filters.categoryId);
   if (filters.search) query = query.ilike("name", likePattern(filters.search));
 
@@ -61,3 +67,16 @@ export async function getProductFormOptions(supabase: Client) {
 }
 
 export type ProductFormOptions = Awaited<ReturnType<typeof getProductFormOptions>>;
+
+// The attendant's store, for the products screen (stage 16).
+export async function getManagedStore(supabase: Client, storeId: string) {
+  const { data, error } = await supabase
+    .from("stores")
+    .select("id, name, accepts_made_to_order")
+    .eq("id", storeId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load store: ${error.message}`);
+  return data;
+}
+
+export type ManagedStore = NonNullable<Awaited<ReturnType<typeof getManagedStore>>>;

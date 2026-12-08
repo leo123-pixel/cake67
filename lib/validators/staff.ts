@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { optionalUuid, requiredText } from "./common";
+import { checkbox, optionalUuid, requiredText } from "./common";
 
 const staffFields = {
   name: requiredText("Informe o nome"),
   role: z.enum(["admin", "atendente"], { error: "Escolha o perfil" }),
   store_id: optionalUuid,
+  // "Pode cadastrar produtos" (stage 16): only for attendants.
+  can_manage_products: checkbox,
 };
 
 function requireStoreForAttendant(
@@ -16,10 +18,13 @@ function requireStoreForAttendant(
   }
 }
 
-// Admins are not tied to a store.
-const clearAdminStore = <T extends { role: string; store_id: string | null }>(staff: T): T => ({
+// Admins are not tied to a store and already manage every product.
+const clearAdminStore = <T extends { role: string; store_id: string | null; can_manage_products: boolean }>(
+  staff: T,
+): T => ({
   ...staff,
   store_id: staff.role === "admin" ? null : staff.store_id,
+  can_manage_products: staff.role === "admin" ? false : staff.can_manage_products,
 });
 
 export const staffUpdateSchema = z

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { DeleteProductButton } from "@/components/admin/delete-product-button";
 import { ProductForm } from "@/components/admin/product-form";
 import { ProductImages } from "@/components/admin/product-images";
-import { getAdminProduct, getProductFormOptions } from "@/lib/admin/products";
-import { requireAdmin } from "@/lib/auth";
+import { getAdminProduct, getManagedStore, getProductFormOptions } from "@/lib/admin/products";
+import { productStoreId, requireProductManager } from "@/lib/auth";
+import { isStoreProduct } from "@/lib/validators/product";
 
 export const metadata: Metadata = { title: "Editar produto" };
 
@@ -16,13 +17,21 @@ type Props = {
 };
 
 export default async function EditProductPage({ params, searchParams }: Props) {
-  const { supabase } = await requireAdmin();
+  const { supabase, staff } = await requireProductManager();
   const { id } = await params;
   const { criado, duplicado } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [detail, options] = await Promise.all([getAdminProduct(supabase, id), getProductFormOptions(supabase)]);
+  const storeId = productStoreId(staff);
+  const [detail, options, store] = await Promise.all([
+    getAdminProduct(supabase, id),
+    getProductFormOptions(supabase),
+    storeId ? getManagedStore(supabase, storeId) : null,
+  ]);
+  if (storeId && !store) redirect("/admin/sem-permissao");
   if (!detail) notFound();
+  // Attendant (stage 16): only products sold only in their store.
+  if (store && !isStoreProduct(detail.product, store)) redirect("/admin/sem-permissao");
 
   const { product, images, addonIds } = detail;
 
@@ -46,8 +55,8 @@ export default async function EditProductPage({ params, searchParams }: Props) {
       </header>
 
       <ProductImages productId={product.id} productName={product.name} images={images} />
-      <ProductForm product={product} addonIds={addonIds} options={options} />
-      <DeleteProductButton productId={product.id} productName={product.name} />
+      <ProductForm product={product} addonIds={addonIds} options={options} fixedStore={store} />
+      {!store && <DeleteProductButton productId={product.id} productName={product.name} />}
     </section>
   );
 }

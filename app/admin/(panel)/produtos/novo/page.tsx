@@ -1,14 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductForm } from "@/components/admin/product-form";
-import { getProductFormOptions } from "@/lib/admin/products";
-import { requireAdmin } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getManagedStore, getProductFormOptions } from "@/lib/admin/products";
+import { productStoreId, requireProductManager } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Novo produto" };
 
 export default async function NewProductPage() {
-  const { supabase } = await requireAdmin();
-  const options = await getProductFormOptions(supabase);
+  const { supabase, staff } = await requireProductManager();
+  const storeId = productStoreId(staff);
+  const [options, store] = await Promise.all([
+    getProductFormOptions(supabase),
+    storeId ? getManagedStore(supabase, storeId) : null,
+  ]);
+  if (storeId && !store) redirect("/admin/sem-permissao");
 
   return (
     <section className="space-y-6">
@@ -19,7 +25,7 @@ export default async function NewProductPage() {
         <h1 className="text-3xl text-olive">Novo produto</h1>
         <p className="text-sm text-cocoa-soft">As fotos entram depois de criar o produto.</p>
       </header>
-      <ProductForm options={options} />
+      <ProductForm options={options} fixedStore={store} />
     </section>
   );
 }

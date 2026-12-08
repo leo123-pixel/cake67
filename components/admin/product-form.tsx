@@ -7,9 +7,10 @@ import { useAdminForm } from "@/components/admin/use-admin-form";
 import { MoneyInput } from "@/components/admin/money-input";
 import { SubmitButton } from "@/components/admin/submit-button";
 import type { Enums, Tables } from "@/lib/database.types";
-import type { ProductFormOptions } from "@/lib/admin/products";
+import type { ManagedStore, ProductFormOptions } from "@/lib/admin/products";
 import { CAKE_SIZES, CATALOG_WEIGHTS, sizeName } from "@/lib/cake";
 import { centsToInput } from "@/lib/money";
+import { allowedProductTypes } from "@/lib/validators/product";
 
 type ProductType = Enums<"product_type">;
 
@@ -41,9 +42,12 @@ type Props = {
   product?: Tables<"products">;
   addonIds?: string[];
   options: ProductFormOptions;
+  // Attendant who manages their store's products (stage 16): the store is
+  // fixed and the types are the ones it sells. null/undefined = admin.
+  fixedStore?: ManagedStore | null;
 };
 
-export function ProductForm({ product, addonIds = [], options }: Props) {
+export function ProductForm({ product, addonIds = [], options, fixedStore }: Props) {
   const [state, action, round] = useAdminForm(saveProduct.bind(null, product?.id ?? null), { ok: false });
 
   // Echoed values after a failed submit win over the saved product.
@@ -112,11 +116,13 @@ export function ProductForm({ product, addonIds = [], options }: Props) {
               onChange={(event) => setType(event.target.value as ProductType)}
               className="field-input"
             >
-              {Object.entries(TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(TYPE_LABELS)
+                .filter(([value]) => !fixedStore || allowedProductTypes(fixedStore.accepts_made_to_order).includes(value as ProductType))
+                .map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
             </select>
           </Field>
         </div>
@@ -230,15 +236,21 @@ export function ProductForm({ product, addonIds = [], options }: Props) {
 
       <fieldset className="space-y-3">
         <legend className="mb-2 text-xl text-olive">Disponibilidade</legend>
-        <p className="text-sm text-cocoa-soft">Lojas que vendem este produto. Nenhuma marcada = todas.</p>
-        <div className="flex flex-wrap gap-2">
-          {options.stores.map((store) => (
-            <label key={store.id} className="flex min-h-11 items-center gap-2 rounded-full border border-cocoa/15 bg-white px-3 text-sm has-checked:border-olive has-checked:bg-olive/10">
-              <input type="checkbox" name="store_ids" value={store.id} defaultChecked={storeIds.includes(store.id)} className="accent-olive" />
-              {store.name}
-            </label>
-          ))}
-        </div>
+        {fixedStore ? (
+          <p className="text-sm text-cocoa-soft">Vendido só na {fixedStore.name}.</p>
+        ) : (
+          <>
+            <p className="text-sm text-cocoa-soft">Lojas que vendem este produto. Nenhuma marcada = todas.</p>
+            <div className="flex flex-wrap gap-2">
+              {options.stores.map((store) => (
+                <label key={store.id} className="flex min-h-11 items-center gap-2 rounded-full border border-cocoa/15 bg-white px-3 text-sm has-checked:border-olive has-checked:bg-olive/10">
+                  <input type="checkbox" name="store_ids" value={store.id} defaultChecked={storeIds.includes(store.id)} className="accent-olive" />
+                  {store.name}
+                </label>
+              ))}
+            </div>
+          </>
+        )}
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input type="checkbox" name="active" defaultChecked={checked("active", product?.active ?? true)} className="size-5 accent-olive" />
           Mostrar no site

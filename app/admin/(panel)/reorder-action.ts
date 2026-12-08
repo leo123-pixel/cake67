@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
+import { getAdminContext, getProductManagerContext, NOT_ALLOWED } from "@/lib/auth";
 import type { ActionState } from "@/lib/validators/common";
 
 const SORTABLE = {
@@ -19,7 +19,9 @@ const reorderInput = z.object({
 });
 
 export async function reorderItems(table: keyof typeof SORTABLE, ids: string[]): Promise<ActionState> {
-  const context = await getAdminContext();
+  // Product photos are also open to attendants who manage their store's
+  // products (stage 16); RLS limits the update to their own products.
+  const context = table === "product_images" ? await getProductManagerContext() : await getAdminContext();
   if (!context) return NOT_ALLOWED;
 
   const input = reorderInput.safeParse({ table, ids });

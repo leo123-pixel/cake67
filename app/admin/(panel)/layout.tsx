@@ -22,6 +22,9 @@ const ATTENDANT_ITEMS: NavItem[] = [
   { href: "/admin/estoque", label: "Estoque" },
 ];
 
+// Attendant with "Pode cadastrar produtos" (stage 16).
+const PRODUCT_MANAGER_ITEMS: NavItem[] = [...ATTENDANT_ITEMS, { href: "/admin/produtos", label: "Produtos" }];
+
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const { supabase, staff } = await requireStaff();
 
@@ -33,7 +36,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
   return (
     <AdminShell
-      items={staff.role === "admin" ? ADMIN_ITEMS : ATTENDANT_ITEMS}
+      items={staff.role === "admin" ? ADMIN_ITEMS : staff.canManageProducts ? PRODUCT_MANAGER_ITEMS : ATTENDANT_ITEMS}
       userName={staff.name}
       subtitle={subtitle}
     >

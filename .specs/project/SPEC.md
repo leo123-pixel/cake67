@@ -82,7 +82,7 @@ Valores em centavos (`integer`). Datas em `timestamptz`, fuso de exibição `Ame
 
 **order_items**: `id`, `order_id`, `product_id`, `name_snapshot`, `type`, `qty`, `unit_price_cents`, `total_cents`, `options` (jsonb: peso, formato, adicionais, sabor, frase).
 
-**staff**: `user_id` (auth.users), `name`, `role` (`admin` | `atendente`), `store_id` (obrigatório para atendente), `active`.
+**staff**: `user_id` (auth.users), `name`, `role` (`admin` | `atendente`), `store_id` (obrigatório para atendente), `active`, `can_manage_products` (atendente que cadastra os produtos da sua loja, AD-031).
 
 **highlights** (destaques da home): `id`, `slot` (`bolo_do_mes` | `combo_semana` | `banner`), `product_id` (opcional), `title`, `subtitle`, `image_path`, `cta_label`, `cta_href`, `starts_at`, `ends_at`, `active`, `sort`.
 
@@ -150,7 +150,7 @@ Visual e animações seguem o protótipo em `prototipo/`.
 |---|---|---|
 | Dashboard: pedidos de hoje por status, novos em destaque, alerta sonoro e aviso na aba a cada pedido novo (Supabase Realtime) | Todas as lojas | Sua loja |
 | Pedidos: lista por data, status e loja; detalhe; mudar status; cancelar com motivo; botão "abrir WhatsApp do cliente"; imprimir comanda | Sim | Sua loja |
-| Produtos: criar/editar, tipo, preço, descrição, fotos (várias, arrastar para ordenar), ativar/desativar, lojas, antecedência, pesos e formatos | Sim | Não |
+| Produtos: criar/editar, tipo, preço, descrição, fotos (várias, arrastar para ordenar), ativar/desativar, lojas, antecedência, pesos e formatos | Sim | Só com "Pode cadastrar produtos" (AD-031): produtos vendidos só na sua loja, sem excluir nem mudar a loja |
 | Estoque: grade produto × loja, ajuste rápido (+/−/definir), "esgotar" com um clique, histórico de movimentos | Sim | Sua loja |
 | Categorias: criar, renomear, ordenar | Sim | Não |
 | Destaques da home | Sim | Não |

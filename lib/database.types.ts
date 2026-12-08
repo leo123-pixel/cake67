@@ -601,6 +601,8 @@ export type Database = {
           role: Database["public"]["Enums"]["staff_role"];
           store_id: string | null;
           active: boolean;
+          // stage 16: attendant manages products sold only in their store
+          can_manage_products: boolean;
         } & Timestamps;
         Insert: {
           user_id: string;
@@ -608,6 +610,7 @@ export type Database = {
           role: Database["public"]["Enums"]["staff_role"];
           store_id?: string | null;
           active?: boolean;
+          can_manage_products?: boolean;
         } & Partial<Timestamps>;
         Update: Partial<Database["public"]["Tables"]["staff"]["Insert"]>;
         Relationships: [

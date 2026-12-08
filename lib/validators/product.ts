@@ -122,3 +122,28 @@ export function productCategoryProblem(
   if (kind === "delivery" && type !== "vitrine") return "Categoria de delivery aceita só produto do tipo Unitário (vitrine ou delivery)";
   return null;
 }
+
+// --- stage 16: attendant who manages their store's products -----------------
+
+type ProductType = ProductInput["type"];
+
+const ALL_TYPES: ProductType[] = ["vitrine", "vitrine_kg", "bolo_kg", "cento", "kit"];
+const SHOWCASE_TYPES: ProductType[] = ["vitrine", "vitrine_kg"];
+
+// Types an attendant may create: made-to-order ones only where the store takes
+// orders in advance (AD-024). Mirrors can_hold_store_product in the database.
+export function allowedProductTypes(acceptsMadeToOrder: boolean): ProductType[] {
+  return acceptsMadeToOrder ? ALL_TYPES : SHOWCASE_TYPES;
+}
+
+// A product the attendant may edit: sold only in their store, of a type it sells.
+export function isStoreProduct(
+  product: { store_ids: string[]; type: ProductType },
+  store: { id: string; accepts_made_to_order: boolean },
+): boolean {
+  return (
+    product.store_ids.length === 1 &&
+    product.store_ids[0] === store.id &&
+    allowedProductTypes(store.accepts_made_to_order).includes(product.type)
+  );
+}

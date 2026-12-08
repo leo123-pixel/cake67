@@ -1,7 +1,7 @@
 # 17 · Tipo "Delivery" no produto — Spec
 
 **Decisão**: AD-032 (pedido do Leonardo, 2026-12-08)
-**Status**: Pronto para deploy
+**Status**: Migration aplicada (2026-12-08)
 
 ## Problema
 

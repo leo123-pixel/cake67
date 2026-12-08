@@ -1,6 +1,6 @@
 # 17 · Tipo "Delivery" no produto — Design
 
-## Banco (`20261208230000_delivery_products.sql`, só acrescenta)
+## Banco (`20261208221248_delivery_products.sql`, só acrescenta)
 
 - `products.delivery_only boolean not null default false`, com `check (not delivery_only or type = 'vitrine')`: o produto Delivery é um unitário com estoque, então nenhuma função de estoque, reserva ou preço muda.
 - Backfill: os produtos `vitrine` em categorias de tipo `delivery` ficam com `delivery_only = true` (3 em 2026-12-08: Copo Palha, Coxinha de costela, Tiramissú).

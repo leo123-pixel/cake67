@@ -1,11 +1,11 @@
 # 17 · Tipo "Delivery" no produto — Tasks
 
 **Design**: `.specs/features/17-delivery-products/design.md`
-**Status**: Pronto para deploy (2026-12-08)
+**Status**: Migration aplicada; PR em revisão (2026-12-08)
 
 | Tarefa | Status | Notas |
 |---|---|---|
-| T1 Migration | ✅ | `20261208230000_delivery_products.sql`. **Ensaio no projeto (2026-12-08)**, num bloco desfeito no fim: 3 produtos marcados; delivery → `delivery`, Crunch Cake → `retirada`, bolo por kg → `livre`, vitrine + bolo → `retirada`, delivery + vitrine → `misto`; produto Delivery movido para Potes continua `delivery`; desmarcado em Potes vira `retirada`; flag em bolo por kg recusada pelo check; anon sem execute em `order_channel` |
+| T1 Migration | ✅ | `20261208221248_delivery_products.sql`. **Ensaio no projeto (2026-12-08)**, num bloco desfeito no fim: 3 produtos marcados; delivery → `delivery`, Crunch Cake → `retirada`, bolo por kg → `livre`, vitrine + bolo → `retirada`, delivery + vitrine → `misto`; produto Delivery movido para Potes continua `delivery`; desmarcado em Potes vira `retirada`; flag em bolo por kg recusada pelo check; anon sem execute em `order_channel`. **Aplicada no projeto em 2026-12-08** pelo conector, antes do deploy (versão `20261208221248`, arquivo renomeado para bater): os 3 produtos ficaram com `delivery_only`; advisors sem aviso novo |
 | T2 Tipos e validação | ✅ | `lib/database.types.ts`, `lib/validators/product.ts` (`FormProductType`, `storedProductType`, `formProductType`) |
 | T3 Painel | ✅ | formulário (Tipo, dica, categorias agrupadas), lista, duplicar, categorias |
 | T4 Site | ✅ | `lib/catalog.ts`, `lib/storefront.ts` |

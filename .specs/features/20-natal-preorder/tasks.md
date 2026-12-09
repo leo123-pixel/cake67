@@ -1,7 +1,7 @@
 # 20 · Encomenda de Natal — Tasks
 
 - [x] T1 Migration e validação em Postgres local
-- [ ] T2 Ensaio no projeto num bloco desfeito no fim
+- [x] T2 Ensaio no projeto num bloco desfeito no fim
 - [x] T3 Tipos, validador e formulário do painel
 - [x] T4 Carrinho, checkout, `/natal` e action do checkout
 - [x] T5 Testes unitários e de integração

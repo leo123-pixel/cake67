@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure, nextSort } from "@/lib/admin/common";
 import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
 import { addonSchema } from "@/lib/validators/catalog";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
-import { CATALOG_TAG } from "@/lib/supabase/public";
 
 const DUPLICATE_NAME = { ok: false, message: "Já existe um adicional com esse nome." } as const;
 
@@ -22,7 +22,7 @@ export async function createAddon(_prev: ActionState, formData: FormData): Promi
   if (error) return dbFailure("createAddon", error);
 
   revalidatePath("/admin/adicionais");
-  revalidateTag(CATALOG_TAG);
+  clearCatalogCache();
   return { ok: true, message: `Adicional "${parsed.data.name}" criado.` };
 }
 
@@ -38,6 +38,6 @@ export async function updateAddon(id: string, _prev: ActionState, formData: Form
   if (error) return dbFailure("updateAddon", error);
 
   revalidatePath("/admin/adicionais");
-  revalidateTag(CATALOG_TAG);
+  clearCatalogCache();
   return { ok: true, message: "Salvo." };
 }

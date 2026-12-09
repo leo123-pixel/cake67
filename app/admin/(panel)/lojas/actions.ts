@@ -1,12 +1,12 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure, isUniqueViolation, nextSort, uniqueSlug } from "@/lib/admin/common";
 import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
 import { readHours, storeSchema } from "@/lib/validators/store";
-import { CATALOG_TAG } from "@/lib/supabase/public";
 
 export async function saveStore(storeId: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const context = await getAdminContext();
@@ -23,7 +23,7 @@ export async function saveStore(storeId: string | null, _prev: ActionState, form
     const { error } = await supabase.from("stores").update(row).eq("id", storeId);
     if (error) return { ...dbFailure("updateStore", error), values };
     revalidatePath("/admin/lojas", "layout");
-    revalidateTag(CATALOG_TAG);
+    clearCatalogCache();
     return { ok: true, message: "Loja salva." };
   }
 
@@ -38,6 +38,6 @@ export async function saveStore(storeId: string | null, _prev: ActionState, form
   if (error) return { ...dbFailure("createStore", error), values };
 
   revalidatePath("/admin/lojas", "layout");
-  revalidateTag(CATALOG_TAG);
+  clearCatalogCache();
   redirect("/admin/lojas");
 }

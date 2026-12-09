@@ -1,12 +1,12 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { deliveryAddressSchema } from "@/lib/delivery/address";
 import { getOwnDelivery, ownDeliveryFee } from "@/lib/delivery/own";
 import { getDeliveryQuote } from "@/lib/delivery/quote";
 import { lookupCep as viaCep, type CepResult } from "@/lib/cep";
-import { CATALOG_TAG, createPublicClient } from "@/lib/supabase/public";
+import { createPublicClient } from "@/lib/supabase/public";
 import type { FieldErrors } from "@/lib/validators/common";
 import { toFieldErrors } from "@/lib/validators/common";
 import { orderItemsSchema, splitCheckoutSchema } from "@/lib/validators/order";
@@ -208,7 +208,7 @@ export async function placeCheckout(parts: CheckoutParts, form: Record<string, s
 
   // An order holds stock: drop the cached catalog so "Esgotado" shows at once.
   // A sold-out error means the cached catalog was behind, so drop it too.
-  if (!error || error.code === "CK010") revalidateTag(CATALOG_TAG);
+  if (!error || error.code === "CK010") clearCatalogCache();
 
   if (!error) {
     const result = data as { orders: { code: string; token: string }[] };

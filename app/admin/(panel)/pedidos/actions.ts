@@ -1,12 +1,12 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure } from "@/lib/admin/common";
 import { getStaffContext } from "@/lib/auth";
 import { callCourier, cancelCourier, refreshOrderCourier, type CourierResult } from "@/lib/delivery/courier";
 import { CANCEL_REASONS, OTHER_REASON } from "@/lib/order-status";
-import { CATALOG_TAG } from "@/lib/supabase/public";
 
 export type OrderActionResult = { ok: boolean; message?: string };
 
@@ -29,7 +29,7 @@ function failure(context: string, error: { message: string; code?: string }): Or
 function refresh(orderId: string) {
   revalidatePath("/admin", "layout");
   revalidatePath(`/admin/pedidos/${orderId}`);
-  revalidateTag(CATALOG_TAG);
+  clearCatalogCache();
 }
 
 export async function advanceOrder(orderId: string, from: string, to: string): Promise<OrderActionResult> {

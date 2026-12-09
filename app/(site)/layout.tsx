@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CartButton } from "@/components/site/cart-button";
+import { MetaPixel } from "@/components/site/meta-pixel";
 import { Toast } from "@/components/site/toast";
 import { hasSeasonalProducts, listStores } from "@/lib/catalog";
 import "./prototype.css";
@@ -20,6 +21,7 @@ const SECTIONS: Section[] = [
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [stores, seasonal] = await Promise.all([listStores(), hasSeasonalProducts()]);
+  const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() ?? "";
   // Stage 18 (AD-033): the season page joins the menu while it has products.
   const sections: Section[] = seasonal
     ? [{ href: "/natal", label: "Natal", className: "nt-link" }, ...SECTIONS]
@@ -74,6 +76,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <div className="ck-legal">
             <span>© {new Date().getFullYear()} Cake 67 Confeitaria e Doceria</span>
             <Link href="/privacidade">Política de privacidade</Link>
+            {/^[0-9]+$/.test(pixelId) && <MetaPixel pixelId={pixelId} />}
           </div>
         </div>
       </footer>

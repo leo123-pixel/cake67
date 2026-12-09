@@ -6,7 +6,7 @@
 - [x] T4 Carrinho e checkout com a parte Natal (entrega ou retirada)
 - [x] T5 Página `/natal`, link no menu e faixa na home
 - [x] T6 Testes unitários e de integração
-- [ ] T7 Fotos em `supabase/seed-images/` (feito: tiradas do PDF do catálogo, página 9), categoria e produtos (escondidos) depois da migration
+- [x] T7 Fotos em `supabase/seed-images/` (tiradas do PDF do catálogo, página 9), categoria e produtos (escondidos) criados depois da migration (2026-12-09)
 - [ ] T8 lint, typecheck, test, build, commit; migration aplicada antes do deploy; PR e merge com o ok do Leonardo
 
 ## Notas

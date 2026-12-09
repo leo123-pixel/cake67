@@ -41,8 +41,10 @@ export default async function OrderDetailPage({ params }: Props) {
     ? whatsappLink(order.customer_whatsapp, renderConfirmationMessage(confirmationTemplate, { ...order, store: order.store }, trackingUrl))
     : null;
 
-  // Stage 15 (AD-030): Juma courier, only for Juma deliveries (D1).
-  const jumaDelivery = order.fulfillment === "entrega" && !order.has_made_to_order && !order.own_delivery;
+  // Stage 15 (AD-030): Juma courier, only for Juma deliveries (D1). Stage 20:
+  // a Natal preorder is delivered by Juma too.
+  const jumaDelivery =
+    order.fulfillment === "entrega" && (!order.has_made_to_order || order.seasonal_preorder) && !order.own_delivery;
   const courierCall = latestCall(courierCalls);
   const showCourier = jumaDelivery && (courierCall !== null || ["confirmado", "em_producao", "pronto"].includes(order.status));
   const courierBlocker = showCourier ? courierProblem(order) : null;

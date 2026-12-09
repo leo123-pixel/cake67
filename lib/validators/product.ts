@@ -27,7 +27,8 @@ const vitrine = z.object({ ...common, type: z.literal("vitrine"), in_vitrine: ch
 
 // Stage 18 (AD-033): "Natal" is also a type in the form only. Saved as a unit
 // product with seasonal on: shown only on /natal, sold by delivery or pickup.
-const natal = z.object({ ...common, type: z.literal("natal") });
+// Stage 20 (AD-036): it may also take preorders, lead_time_hours ahead.
+const natal = z.object({ ...common, type: z.literal("natal"), preorder: checkbox, lead_time_hours: leadTime });
 
 // Whole cake sold by weight in the showcase: price is per kg (stage 10).
 const vitrineKg = z.object({ ...common, type: z.literal("vitrine_kg") });
@@ -125,6 +126,7 @@ export function toProductRow(input: ProductInput): ProductRow {
     // delivery_only follows these in the database (trigger, stage 19).
     ...productPlaces(input),
     seasonal: input.type === "natal",
+    preorder: false,
     price_cents: input.price_cents,
     price_pending: input.price_pending,
     active: input.active,
@@ -150,8 +152,9 @@ export function toProductRow(input: ProductInput): ProductRow {
       return { ...row, min_qty: input.min_qty, step_qty: input.step_qty, lead_time_hours: input.lead_time_hours };
     case "kit":
       return { ...row, kit_contents: input.kit_contents, lead_time_hours: input.lead_time_hours };
-    case "vitrine":
     case "natal":
+      return { ...row, preorder: input.preorder, lead_time_hours: input.lead_time_hours };
+    case "vitrine":
     case "vitrine_kg":
       return row;
   }

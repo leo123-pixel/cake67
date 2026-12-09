@@ -140,16 +140,24 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
   const parts = splitCart(cart);
   const ready = parts.ready;
   const made = parts.made.length > 0 ? parts.made : null;
+  // Stage 20 (AD-036): a Natal preorder leaves by Juma from its own store, or
+  // is picked up there; cake orders keep the store car (stage 14).
+  const madeNatal = parts.madeKind === "encomenda_natal";
+  const madeText = PART_TEXT[parts.madeKind ?? "encomenda"];
 
   const readyStore = resolveStore(stores, cart.storeSlug);
   const [chosenMade, setMadeFulfillment] = useState<"retirada" | "entrega" | null>(null);
   const ownStore = stores.find((s) => s.id === ownDeliveryStoreId) ?? null;
-  // Without a store for the own delivery, made-to-order is pickup only.
-  const madeFulfillment = ownStore ? (chosenMade ?? cart.preferred?.fulfillment ?? "retirada") : "retirada";
-  // Loja 3 (Jeribá) does not take made-to-order orders.
-  const madeStores = madeToOrderStores(stores);
-  const madeStore =
-    madeFulfillment === "entrega" && ownStore ? ownStore : resolveStore(madeStores, cart.madeStoreSlug ?? cart.storeSlug);
+  // Without a store for the own delivery, a cake order is pickup only.
+  const madeFulfillment = madeNatal
+    ? (chosenMade ?? "entrega")
+    : ownStore
+      ? (chosenMade ?? cart.preferred?.fulfillment ?? "retirada")
+      : "retirada";
+  // Loja 3 (Jeribá) does not take cake orders; it takes Natal preorders.
+  const madeStores = madeNatal ? stores : madeToOrderStores(stores);
+  const pickupMadeStore = resolveStore(madeStores, cart.madeStoreSlug ?? cart.storeSlug);
+  const madeStore = madeFulfillment === "entrega" && ownStore && !madeNatal ? ownStore : pickupMadeStore;
   // Stage 18 (AD-033): the natal part leaves as the customer picks.
   const [readyChoice, setReadyChoice] = useState<"retirada" | "entrega">("entrega");
   const readyDelivery = ready?.kind === "delivery" || (ready?.kind === "natal" && readyChoice === "entrega");
@@ -172,7 +180,7 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
     status: "idle",
   });
   const [readyFee, overrideReadyFee] = useDeliveryFee(readyStore?.id ?? null, readyDelivery, address, "juma");
-  const [madeFee, overrideMadeFee] = useDeliveryFee(madeStore?.id ?? null, madeDelivery, address, "propria");
+  const [madeFee, overrideMadeFee] = useDeliveryFee(madeStore?.id ?? null, madeDelivery, address, madeNatal ? "juma" : "propria");
 
   if (cart.lines.length === 0) {
     return (
@@ -305,7 +313,7 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
         )}
         {made && (
           <PartSummary
-            title={PART_TEXT.encomenda.title}
+            title={madeText.title}
             lines={made}
             quote={madeQuote.quote}
             store={madeStore}
@@ -402,9 +410,28 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
 
       {made && (
         <fieldset className="space-y-4 rounded-3xl border border-cocoa/10 bg-white p-5">
-          <legend className="sr-only">{PART_TEXT.encomenda.title}</legend>
-          <p className="text-xl text-olive">{PART_TEXT.encomenda.title}</p>
-          {ownStore ? (
+          <legend className="sr-only">{madeText.title}</legend>
+          <p className="text-xl text-olive">{madeText.title}</p>
+          {madeNatal ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["entrega", "retirada"] as const).map((value) => (
+                <label
+                  key={value}
+                  className="flex min-h-11 items-center gap-3 rounded-2xl border border-cocoa/15 bg-white px-4 has-checked:border-olive has-checked:bg-olive/5"
+                >
+                  <input
+                    type="radio"
+                    name="made_fulfillment"
+                    value={value}
+                    checked={madeFulfillment === value}
+                    onChange={() => setMadeFulfillment(value)}
+                    className="accent-olive"
+                  />
+                  {value === "entrega" ? "Receber em casa" : `Retirar na loja (${madeStore.name})`}
+                </label>
+              ))}
+            </div>
+          ) : ownStore ? (
             <div className="grid gap-2 sm:grid-cols-2">
               {(["retirada", "entrega"] as const).map((value) => (
                 <label
@@ -419,9 +446,7 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
                     onChange={() => setMadeFulfillment(value)}
                     className="accent-olive"
                   />
-                  {value === "retirada"
-                    ? `Retirar na loja (${resolveStore(madeStores, cart.madeStoreSlug ?? cart.storeSlug)?.name ?? madeStore.name})`
-                    : "Quero entrega"}
+                  {value === "retirada" ? `Retirar na loja (${pickupMadeStore?.name ?? madeStore.name})` : "Quero entrega"}
                 </label>
               ))}
             </div>
@@ -431,7 +456,9 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
           <FieldError errors={errors} name="made_fulfillment" />
           {madeDelivery && (
             <p className="text-sm text-cocoa-soft">
-              Entrega feita de carro pela loja {madeStore.name}. Taxa pela distância até o seu endereço.
+              {madeNatal
+                ? `Entregue no seu endereço pela Juma Entregas, a partir da loja ${madeStore.name}. Taxa calculada pelo endereço.`
+                : `Entrega feita de carro pela loja ${madeStore.name}. Taxa pela distância até o seu endereço.`}
             </p>
           )}
 

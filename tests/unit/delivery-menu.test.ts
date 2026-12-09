@@ -61,7 +61,7 @@ describe("cart parts (stage 14)", () => {
   });
 
   it("splits the cart into the ready-now part and the made-to-order part", () => {
-    expect(splitCart(EMPTY_CART)).toEqual({ ready: null, made: [] });
+    expect(splitCart(EMPTY_CART)).toEqual({ ready: null, made: [], madeKind: null });
     const both: Cart = { ...delivery, lines: [...cake.lines, ...delivery.lines] };
     const parts = splitCart(both);
     expect(parts.ready?.kind).toBe("delivery");

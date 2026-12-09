@@ -27,7 +27,8 @@ const TYPE_LABELS: Record<ProductType, string> = {
 
 const TYPE_HINTS: Partial<Record<ProductType, string>> = {
   vitrine: "Pronta entrega com estoque por loja. Escolha abaixo onde aparece.",
-  natal: "Aparece só na página de Natal, com estoque por loja. O cliente escolhe receber em casa ou retirar na loja.",
+  natal:
+    "Aparece só na página de Natal, com estoque por loja. O cliente escolhe receber em casa ou retirar na loja e, se aceitar encomenda, pode encomendar para uma data.",
 };
 
 const KIND_GROUPS = [
@@ -84,7 +85,8 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
   const savedPrice =
     product && !(product.price_pending && product.price_cents === 0) ? centsToInput(product.price_cents) : "";
   const chosenAddons = list("addon_ids", addonIds);
-  const leadTime = text("lead_time_hours", String(product?.lead_time_hours ?? 36));
+  // Stage 20: a new Natal product starts with the 24 h of the chocotones.
+  const leadTime = text("lead_time_hours", String(product?.lead_time_hours ?? (type === "natal" ? 24 : 36)));
   const visibleAddons = options.addons.filter((addon) => addon.active || chosenAddons.includes(addon.id));
 
   return (
@@ -174,6 +176,22 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
             </div>
             <p className="text-sm text-cocoa-soft">Nos dois, o estoque da loja é um só.</p>
             {errors.in_vitrine && <p className="text-sm text-raspberry">{errors.in_vitrine[0]}</p>}
+          </div>
+        )}
+        {type === "natal" && (
+          <div className="space-y-3">
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="preorder"
+                defaultChecked={checked("preorder", product?.preorder ?? true)}
+                className="size-5 accent-olive"
+              />
+              Aceita encomenda <span className="text-cocoa-soft">· o cliente encomenda para uma data, mesmo sem estoque</span>
+            </label>
+            <Field label="Antecedência da encomenda (horas)" name="lead_time_hours" errors={errors.lead_time_hours}>
+              <input id="lead_time_hours" name="lead_time_hours" type="number" min={0} step={1} defaultValue={leadTime} className="field-input sm:max-w-40" />
+            </Field>
           </div>
         )}
         <Field label="Descrição" name="description" errors={errors.description}>

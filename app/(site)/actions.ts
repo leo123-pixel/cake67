@@ -176,6 +176,11 @@ export async function placeCheckout(parts: CheckoutParts, form: Record<string, s
   }
   if (Object.keys(fieldErrors).length) return { ok: false, message: "Confira os campos destacados.", fieldErrors };
 
+  // Stage 20 (AD-036): a made-to-order part of Natal preorders only leaves by
+  // Juma from its own store, like the ready-now part. Read from the items (the
+  // database refuses a preorder mixed with cakes, so this cannot lower a fee).
+  const madeNatal = Boolean(valid.made?.items.every((item) => item.preorder));
+
   // Fees come from quotes stored by the server; the browser only says which
   // value it showed, so a change is caught before the orders exist.
   const quotes: Record<string, string | null> = {};
@@ -186,12 +191,12 @@ export async function placeCheckout(parts: CheckoutParts, form: Record<string, s
     const resolved = await resolveFee(
       valid[name].storeId,
       { street: input.address.delivery_street, number: input.address.delivery_number, district: input.address.delivery_district },
-      name === "made" ? "propria" : "juma",
+      name === "made" && !madeNatal ? "propria" : "juma",
     );
     if (!sameFee(form[`${name}_fee_seen`], resolved.fee)) changed[name] = resolved.fee;
     quotes[name] = resolved.quoteId;
-    // The made-to-order delivery always leaves from the store in settings.
-    if (name === "made" && resolved.storeId) valid.made.storeId = resolved.storeId;
+    // A cake order delivery always leaves from the store in settings.
+    if (name === "made" && !madeNatal && resolved.storeId) valid.made.storeId = resolved.storeId;
   }
   if (changed.ready || changed.made) return feesChanged(changed);
 

@@ -67,6 +67,15 @@ export default async function ProductPage({ params }: Props) {
               · receba em casa ou retire na loja
             </p>
           )}
+          {product.preorder && (
+            <p className="text-sm text-cocoa-soft">
+              Acabou na loja ou quer para outro dia?{" "}
+              <Link href="/natal#chocotones" className="text-olive underline">
+                Encomende para a data que quiser
+              </Link>
+              .
+            </p>
+          )}
           {product.description && <p className="text-cocoa-soft">{product.description}</p>}
           <p className="text-2xl tabular-nums text-olive">
             {formatBRL(product.priceCents)}

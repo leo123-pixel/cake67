@@ -224,6 +224,7 @@ export async function duplicateProduct(productId: string): Promise<ActionState> 
         in_vitrine: source.in_vitrine,
         in_delivery: source.in_delivery,
         seasonal: source.seasonal,
+        preorder: source.preorder,
         price_cents: source.price_cents,
         price_pending: source.price_pending,
         min_qty: source.min_qty,

@@ -4,8 +4,11 @@ import { useCallback, useSyncExternalStore } from "react";
 import {
   addLine,
   EMPTY_CART,
+  isMadePart,
   linePart,
+  madeKind,
   mixesChannels,
+  mixesMade,
   parseStoredCart,
   readyKind,
   removeLine,
@@ -14,6 +17,7 @@ import {
   type Cart,
   type CartLine,
   type CartPreference,
+  type MadeKind,
   type ReadyKind,
 } from "@/lib/cart/cart";
 
@@ -30,6 +34,19 @@ const PART_OF: Record<ReadyKind, string> = {
 function confirmSwap(from: ReadyKind, to: ReadyKind): boolean {
   return window.confirm(
     `Seu pedido tem itens ${PART_OF[from]}, que é um pedido separado dos itens ${PART_OF[to]}. Trocar os itens ${PART_OF[from]} por este item? As encomendas continuam no pedido.`,
+  );
+}
+
+// Stage 20 (AD-036): a Natal preorder and a cake (cento, kit) order leave
+// differently, so the cart holds one kind of made-to-order at a time.
+const MADE_OF: Record<MadeKind, string> = {
+  encomenda: "uma encomenda de bolo, cento ou kit",
+  encomenda_natal: "uma encomenda de Natal",
+};
+
+function confirmMadeSwap(from: MadeKind, to: MadeKind): boolean {
+  return window.confirm(
+    `Seu pedido já tem ${MADE_OF[from]}, que não vai junto com ${MADE_OF[to]}. Trocar pela nova? Para ter as duas, finalize uma de cada vez.`,
   );
 }
 
@@ -81,7 +98,11 @@ export function useCart() {
       let base = read();
       if (mixesChannels(base, line)) {
         if (!confirmSwap(readyKind(base)!, linePart(line) as ReadyKind)) return false;
-        base = { ...base, lines: base.lines.filter((l) => linePart(l) === "encomenda") };
+        base = { ...base, lines: base.lines.filter((l) => isMadePart(linePart(l))) };
+      }
+      if (mixesMade(base, line)) {
+        if (!confirmMadeSwap(madeKind(base)!, linePart(line) as MadeKind)) return false;
+        base = { ...base, lines: base.lines.filter((l) => !isMadePart(linePart(l))) };
       }
       write(addLine(withLineStore(base, line, storeSlug), line));
       return true;

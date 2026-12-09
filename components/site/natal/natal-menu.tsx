@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { MAX_VITRINE_QTY, rememberedStore } from "@/lib/cart/cart";
+import { lineKey, MAX_VITRINE_QTY, rememberedStore } from "@/lib/cart/cart";
 import type { MenuCategory, MenuProduct } from "@/lib/catalog";
 import { formatBRL } from "@/lib/money";
 import { splitAverageWeight } from "@/lib/natal";
@@ -22,16 +22,40 @@ function NatalCard({ product, storeSlug, priority }: { product: MenuProduct; sto
   const limit = Math.min(product.availableQty, MAX_VITRINE_QTY);
   const out = !product.available || product.availableQty <= 0;
   const full = inCart >= limit;
+  // Stage 20 (AD-036): the preorder line of this store (its own cart line).
+  const preorderKey = lineKey(product.id, { preorder: true });
+  const madeSlug = cart.madeStoreSlug ?? cart.storeSlug;
+  const ordered = madeSlug === storeSlug ? (cart.lines.find((l) => l.key === preorderKey)?.qty ?? 0) : 0;
+  const orderedFull = ordered >= MAX_VITRINE_QTY;
 
-  function onAdd(event: React.MouseEvent<HTMLButtonElement>) {
+  function onAdd(event: React.MouseEvent<HTMLButtonElement>, preorder: boolean) {
     const added = add(
-      { productId: product.id, type: "vitrine", name: product.name, imageUrl: product.imageUrl, qty: 1, channel: "natal" },
+      {
+        productId: product.id,
+        type: "vitrine",
+        name: product.name,
+        imageUrl: product.imageUrl,
+        qty: 1,
+        channel: "natal",
+        ...(preorder ? { options: { preorder: true as const }, label: "Encomenda para outra data" } : {}),
+      },
       storeSlug,
     );
     if (!added) return;
     flyToCart(event.currentTarget.closest(".nt-card")?.querySelector("img") ?? null, product.imageUrl);
-    showToast(`${product.name} entrou no pedido`);
+    showToast(preorder ? `${product.name} entrou na encomenda` : `${product.name} entrou no pedido`);
   }
+
+  const preorderButton = product.preorder ? (
+    <button
+      type="button"
+      className={out ? "nt-add" : "nt-add nt-add-line"}
+      disabled={orderedFull}
+      onClick={(event) => onAdd(event, true)}
+    >
+      {ordered > 0 ? (orderedFull ? `${ordered} na encomenda` : `Encomendar mais (${ordered})`) : "Encomendar para outra data"}
+    </button>
+  ) : null;
 
   return (
     <article className={`nt-card${out ? " nt-out" : ""}`}>
@@ -44,7 +68,7 @@ function NatalCard({ product, storeSlug, priority }: { product: MenuProduct; sto
           priority={priority}
           unoptimized={product.imageUrl.endsWith(".svg")}
         />
-        {out && <span className="nt-sold">Esgotado</span>}
+        {out && <span className="nt-sold">{product.preorder ? "Esgotado hoje" : "Esgotado"}</span>}
       </a>
       <div className="nt-body">
         <h3 className="nt-name">
@@ -59,15 +83,20 @@ function NatalCard({ product, storeSlug, priority }: { product: MenuProduct; sto
           )}
           <span className="nt-price">{formatBRL(product.priceCents)}</span>
         </div>
-        {out ? (
-          <button type="button" className="nt-add" disabled aria-disabled="true">
-            Esgotado
-          </button>
-        ) : (
-          <button type="button" className="nt-add" disabled={full} onClick={onAdd}>
-            {inCart > 0 ? (full ? `${inCart} no pedido` : `Adicionar mais (${inCart})`) : "Adicionar ao pedido"}
-          </button>
-        )}
+        <div className="nt-actions">
+          {out ? (
+            !preorderButton && (
+              <button type="button" className="nt-add" disabled aria-disabled="true">
+                Esgotado
+              </button>
+            )
+          ) : (
+            <button type="button" className="nt-add" disabled={full} onClick={(event) => onAdd(event, false)}>
+              {inCart > 0 ? (full ? `${inCart} no pedido` : `Adicionar mais (${inCart})`) : "Adicionar ao pedido"}
+            </button>
+          )}
+          {preorderButton}
+        </div>
       </div>
     </article>
   );

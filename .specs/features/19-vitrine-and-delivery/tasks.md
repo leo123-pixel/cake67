@@ -6,5 +6,5 @@
 - [x] T4 Cardápios e página do produto
 - [x] T5 Testes unitários e de integração
 - [x] T6 Migration aplicada no projeto pelo conector antes do deploy (versão `20261209162547`, 2026-12-09)
-- [ ] T7 PR e deploy (com o ok do Leonardo)
-- [ ] T8 Leonardo: `npm run test:integration` e marcar "Delivery" nos produtos que vão para os dois
+- [x] T7 PR e deploy (com o ok do Leonardo): PR #74 mergeado e em produção (2026-12-09)
+- [ ] T8 Leonardo: `npm run test:integration` (passou em 2026-12-09, depois da correção de estoque dos testes no PR #75) e marcar "Delivery" nos produtos que vão para os dois

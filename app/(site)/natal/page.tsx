@@ -25,6 +25,8 @@ export default async function NatalPage() {
   const shipping = menus.map((menu) => menu.store);
   const bulkWhatsappUrl = natalBulkWhatsapp();
   const pickup = list(shipping.map((store) => store.name));
+  // Stage 20 (AD-036): some product may be ordered for a date.
+  const preorders = menus.some((menu) => menu.categories.some((c) => c.products.some((p) => p.preorder)));
 
   return (
     <div className={`nt ${natalScript.variable}`}>
@@ -100,8 +102,12 @@ export default async function NatalPage() {
               </p>
             </div>
             <div>
-              <h3>Pronta entrega</h3>
-              <p>Enquanto durar o estoque. Você escolhe entrega ou retirada ao fechar o pedido.</p>
+              <h3>{preorders ? "Pronta entrega ou encomenda" : "Pronta entrega"}</h3>
+              <p>
+                {preorders
+                  ? "Compre para hoje enquanto durar o estoque, ou encomende para a data que quiser. Você escolhe entrega ou retirada ao fechar o pedido."
+                  : "Enquanto durar o estoque. Você escolhe entrega ou retirada ao fechar o pedido."}
+              </p>
             </div>
             <div>
               <h3>Mais de {NATAL_BULK_UNITS} unidades?</h3>

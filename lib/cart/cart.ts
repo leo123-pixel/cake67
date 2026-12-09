@@ -10,6 +10,8 @@ export type CartOptions = {
   message?: string;
   // Weighed showcase cake: the exact piece (one per line).
   piece_id?: string;
+  // Stage 20 (AD-036): Natal product ordered for a date, without stock.
+  preorder?: true;
 };
 
 export type CartLine = {
@@ -62,21 +64,30 @@ function clampQty(type: ProductKind, qty: number) {
 
 // Stage 14 (AD-023): a cart has up to two parts, each one an order: the
 // ready-now part (delivery, vitrine or natal, never two of them) and the
-// made-to-order part.
-export type LinePart = "delivery" | "natal" | "vitrine" | "encomenda";
+// made-to-order part. Stage 20 (AD-036): the made-to-order part is either
+// cakes, cento and kits ("encomenda") or Natal preorders ("encomenda_natal"),
+// never both: they leave differently (store car or Juma).
+export type LinePart = "delivery" | "natal" | "vitrine" | "encomenda" | "encomenda_natal";
 export type ReadyKind = "delivery" | "natal" | "vitrine";
+export type MadeKind = "encomenda" | "encomenda_natal";
 
-export function linePart(line: Pick<CartLine, "type" | "channel">): LinePart {
+type PartOf = Pick<CartLine, "type" | "channel" | "options">;
+
+export function linePart(line: PartOf): LinePart {
   if (line.channel === "delivery") return "delivery";
-  if (line.channel === "natal") return "natal";
+  if (line.channel === "natal") return line.options?.preorder ? "encomenda_natal" : "natal";
   return line.type === "vitrine" || line.type === "vitrine_kg" ? "vitrine" : "encomenda";
+}
+
+export function isMadePart(part: LinePart): part is MadeKind {
+  return part === "encomenda" || part === "encomenda_natal";
 }
 
 // Stage 14: the store picked with a made-to-order item is the store of that
 // part; it never moves the ready-now part to another store.
-export function withLineStore(cart: Cart, line: Pick<CartLine, "type" | "channel">, storeSlug?: string): Cart {
+export function withLineStore(cart: Cart, line: PartOf, storeSlug?: string): Cart {
   if (!storeSlug) return cart;
-  return linePart(line) === "encomenda" ? { ...cart, madeStoreSlug: storeSlug } : { ...cart, storeSlug };
+  return isMadePart(linePart(line)) ? { ...cart, madeStoreSlug: storeSlug } : { ...cart, storeSlug };
 }
 
 export function readyKind(cart: Cart): ReadyKind | null {
@@ -86,24 +97,40 @@ export function readyKind(cart: Cart): ReadyKind | null {
   return kinds.includes("vitrine") ? "vitrine" : null;
 }
 
+export function madeKind(cart: Cart): MadeKind | null {
+  const kinds = cart.lines.map(linePart);
+  if (kinds.includes("encomenda_natal")) return "encomenda_natal";
+  return kinds.includes("encomenda") ? "encomenda" : null;
+}
+
 // Adding this line would mix two kinds of ready-now items (delivery, vitrine,
-// natal); made-to-order items go with any.
-export function mixesChannels(cart: Cart, line: Pick<CartLine, "type" | "channel">): boolean {
+// natal); made-to-order items go with any ready-now kind.
+export function mixesChannels(cart: Cart, line: PartOf): boolean {
   const part = linePart(line);
   const current = readyKind(cart);
-  return part !== "encomenda" && current !== null && current !== part;
+  return !isMadePart(part) && current !== null && current !== part;
+}
+
+// Stage 20: adding this line would mix a Natal preorder with cakes, cento or
+// kits in the made-to-order part.
+export function mixesMade(cart: Cart, line: PartOf): boolean {
+  const part = linePart(line);
+  const current = madeKind(cart);
+  return isMadePart(part) && current !== null && current !== part;
 }
 
 export type CartParts = {
   ready: { kind: ReadyKind; lines: CartLine[] } | null;
   made: CartLine[];
+  // Stage 20: what the made-to-order part holds (null without one).
+  madeKind: MadeKind | null;
 };
 
 export function splitCart(cart: Cart): CartParts {
   const kind = readyKind(cart);
-  const ready = cart.lines.filter((l) => linePart(l) !== "encomenda");
-  const made = cart.lines.filter((l) => linePart(l) === "encomenda");
-  return { ready: kind && ready.length ? { kind, lines: ready } : null, made };
+  const ready = cart.lines.filter((l) => !isMadePart(linePart(l)));
+  const made = cart.lines.filter((l) => isMadePart(linePart(l)));
+  return { ready: kind && ready.length ? { kind, lines: ready } : null, made, madeKind: made.length ? madeKind(cart) : null };
 }
 
 // How the ready-now part leaves: delivery by delivery, vitrine by pickup, and
@@ -153,6 +180,7 @@ export type OrderItemInput = {
   addon_ids?: string[];
   message?: string;
   piece_id?: string;
+  preorder?: true;
 };
 
 export function toOrderItems(cart: Cart | CartLine[]): OrderItemInput[] {

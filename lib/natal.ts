@@ -13,8 +13,9 @@ export function splitAverageWeight(description: string): { text: string; weight:
 
 // Orders above this many units get special terms, arranged by WhatsApp.
 export const NATAL_BULK_UNITS = 10;
+const NATAL_BULK_WHATSAPP_PHONE = "5567996258783";
 
-export function natalBulkWhatsapp(phoneDigits: string): string {
+export function natalBulkWhatsapp(): string {
   const text = `Olá! Quero fazer um pedido de mais de ${NATAL_BULK_UNITS} chocotones de Natal da Cake 67.`;
-  return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${NATAL_BULK_WHATSAPP_PHONE}?text=${encodeURIComponent(text)}`;
 }

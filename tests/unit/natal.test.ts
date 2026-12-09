@@ -93,6 +93,6 @@ describe("Natal page helpers", () => {
   });
 
   it("opens WhatsApp for orders above 10 units", () => {
-    expect(natalBulkWhatsapp("5567999999999")).toMatch(/^https:\/\/wa\.me\/5567999999999\?text=.*10%20chocotones/);
+    expect(natalBulkWhatsapp()).toMatch(/^https:\/\/wa\.me\/5567996258783\?text=.*10%20chocotones/);
   });
 });

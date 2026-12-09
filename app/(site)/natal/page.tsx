@@ -23,7 +23,7 @@ export default async function NatalPage() {
   const stores = await listStores();
   const menus = await listSeasonalMenus(stores);
   const shipping = menus.map((menu) => menu.store);
-  const support = stores[0]?.whatsapp_support ?? null;
+  const bulkWhatsappUrl = natalBulkWhatsapp();
   const pickup = list(shipping.map((store) => store.name));
 
   return (
@@ -48,11 +48,9 @@ export default async function NatalPage() {
                 <a className="nt-cta" href="#chocotones">
                   Ver os chocotones
                 </a>
-                {support && (
-                  <a className="nt-cta nt-cta-line" href={natalBulkWhatsapp(support)} target="_blank" rel="noopener noreferrer">
-                    Pedidos acima de {NATAL_BULK_UNITS} unidades
-                  </a>
-                )}
+                <a className="nt-cta nt-cta-line" href={bulkWhatsappUrl} target="_blank" rel="noopener noreferrer">
+                  Pedidos acima de {NATAL_BULK_UNITS} unidades
+                </a>
               </div>
             )}
           </div>
@@ -109,11 +107,9 @@ export default async function NatalPage() {
               <h3>Mais de {NATAL_BULK_UNITS} unidades?</h3>
               <p>
                 Temos condições especiais para empresas e presentes.{" "}
-                {support && (
-                  <a href={natalBulkWhatsapp(support)} target="_blank" rel="noopener noreferrer">
-                    Fale com a gente no WhatsApp
-                  </a>
-                )}
+                <a href={bulkWhatsappUrl} target="_blank" rel="noopener noreferrer">
+                  Fale com a gente no WhatsApp
+                </a>
               </p>
             </div>
           </div>

@@ -27,9 +27,9 @@ describe("Delivery product type", () => {
   });
 
   it("turns the saved columns back into the form type", () => {
-    expect(formProductType({ type: "vitrine", delivery_only: true })).toBe("delivery");
-    expect(formProductType({ type: "vitrine", delivery_only: false })).toBe("vitrine");
-    expect(formProductType({ type: "bolo_kg", delivery_only: false })).toBe("bolo_kg");
+    expect(formProductType({ type: "vitrine", delivery_only: true, seasonal: false })).toBe("delivery");
+    expect(formProductType({ type: "vitrine", delivery_only: false, seasonal: false })).toBe("vitrine");
+    expect(formProductType({ type: "bolo_kg", delivery_only: false, seasonal: false })).toBe("bolo_kg");
     expect(storedProductType("delivery")).toBe("vitrine");
     expect(storedProductType("cento")).toBe("cento");
   });

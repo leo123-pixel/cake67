@@ -19,6 +19,7 @@ type ProductType = FormProductType;
 const TYPE_LABELS: Record<ProductType, string> = {
   vitrine: "Unitário (vitrine)",
   delivery: "Delivery",
+  natal: "Natal (retirada ou entrega)",
   vitrine_kg: "Bolo inteiro (vitrine, por peso)",
   bolo_kg: "Bolo por kg (encomenda)",
   cento: "Cento (encomenda)",
@@ -28,6 +29,7 @@ const TYPE_LABELS: Record<ProductType, string> = {
 const TYPE_HINTS: Partial<Record<ProductType, string>> = {
   vitrine: "Aparece na vitrine da loja, só para retirada.",
   delivery: "Aparece só no Delivery, na aba da categoria escolhida.",
+  natal: "Aparece só na página de Natal, com estoque por loja. O cliente escolhe receber em casa ou retirar na loja.",
 };
 
 const KIND_GROUPS = [
@@ -39,6 +41,7 @@ const KIND_GROUPS = [
 const PRICE_LABELS: Record<ProductType, string> = {
   vitrine: "Preço unitário",
   delivery: "Preço unitário",
+  natal: "Preço unitário",
   vitrine_kg: "Preço por kg",
   bolo_kg: "Preço por kg",
   cento: "Preço do cento",
@@ -251,7 +254,7 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
         </fieldset>
       )}
 
-      {type !== "vitrine" && type !== "delivery" && type !== "vitrine_kg" && (
+      {type !== "vitrine" && type !== "delivery" && type !== "natal" && type !== "vitrine_kg" && (
         <Field label="Antecedência mínima (horas)" name="lead_time_hours" errors={errors.lead_time_hours}>
           <input id="lead_time_hours" name="lead_time_hours" type="number" min={0} step={1} defaultValue={leadTime} className="field-input sm:max-w-40" />
         </Field>

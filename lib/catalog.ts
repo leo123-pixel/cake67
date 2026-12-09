@@ -135,8 +135,11 @@ export function toMenuPieces(pieces: { id: string; weightG: number }[], pricePer
 
 // Stage 13: the delivery menu is the same shape. Stage 17 (AD-032): it holds
 // the products of type Delivery (delivery_only), under any category; the
-// vitrine holds the other showcase products of vitrine categories.
-async function loadVitrineCategories(kind: "vitrine" | "delivery") {
+// vitrine holds the other showcase products of vitrine categories. Stage 18
+// (AD-033): seasonal products (/natal) are in neither; they have their own menu.
+export type MenuKind = "vitrine" | "delivery" | "natal";
+
+async function loadVitrineCategories(kind: MenuKind) {
   const supabase = await createPublicClient();
   let query = supabase
     .from("categories")
@@ -144,7 +147,8 @@ async function loadVitrineCategories(kind: "vitrine" | "delivery") {
       "id, slug, name, products(id, slug, name, description, price_cents, sort, type, store_ids, product_images(path, alt, sort))",
     )
     .in("products.type", kind === "vitrine" ? ["vitrine", "vitrine_kg"] : ["vitrine"])
-    .eq("products.delivery_only", kind === "delivery");
+    .eq("products.delivery_only", kind === "delivery")
+    .eq("products.seasonal", kind === "natal");
   if (kind === "vitrine") query = query.eq("kind", "vitrine");
   const { data, error } = await query.order("sort").order("sort", { referencedTable: "products" });
 
@@ -154,7 +158,7 @@ async function loadVitrineCategories(kind: "vitrine" | "delivery") {
 
 // Active vitrine products sold in the store, grouped by category, with the
 // store's availability. Categories without products are dropped.
-export async function listVitrineMenu(storeId: string, kind: "vitrine" | "delivery" = "vitrine"): Promise<MenuCategory[]> {
+export async function listVitrineMenu(storeId: string, kind: MenuKind = "vitrine"): Promise<MenuCategory[]> {
   const [categories, available, pieces] = await Promise.all([
     loadVitrineCategories(kind),
     loadAvailability(storeId),
@@ -193,6 +197,26 @@ export async function listVitrineMenu(storeId: string, kind: "vitrine" | "delive
 // Stage 13 (AD-022): products sold only for delivery, with the store's stock.
 export function listDeliveryMenu(storeId: string): Promise<MenuCategory[]> {
   return listVitrineMenu(storeId, "delivery");
+}
+
+// Stage 18 (AD-033): the season page (/natal). Each store that sells at least
+// one seasonal product, with its menu and stock; empty when the season is off.
+export async function listSeasonalMenus(stores: Store[]): Promise<{ store: Store; categories: MenuCategory[] }[]> {
+  const menus = await Promise.all(
+    stores.map(async (store) => ({ store, categories: await listVitrineMenu(store.id, "natal") })),
+  );
+  return menus.filter((menu) => menu.categories.length > 0);
+}
+
+// Header link and home banner: whether any seasonal product is visible.
+export async function hasSeasonalProducts(): Promise<boolean> {
+  const supabase = await createPublicClient();
+  const { count, error } = await supabase
+    .from("products")
+    .select("id", { count: "exact", head: true })
+    .eq("seasonal", true);
+  if (error) throw new Error(`Could not check seasonal products: ${error.message}`);
+  return (count ?? 0) > 0;
 }
 
 // Drops weighed cakes (and the categories left empty) for places that only

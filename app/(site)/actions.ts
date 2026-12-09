@@ -31,7 +31,7 @@ export type Quote = {
   reservation_minutes: number;
   // Stage 13 (AD-022): how the order may leave. Missing on a database without
   // the stage 13 migration.
-  channel?: "delivery" | "retirada" | "livre" | "misto";
+  channel?: "delivery" | "retirada" | "livre" | "misto" | "sazonal";
 };
 
 export type QuoteResult = { ok: true; quote: Quote } | { ok: false; message: string };

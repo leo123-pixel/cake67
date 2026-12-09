@@ -26,9 +26,12 @@ export type CartLine = {
   minQty?: number;
   stepQty?: number;
   // Stage 13 (AD-022): item of the delivery menu. A delivery order holds only
-  // delivery items; the database checks it again.
-  channel?: "delivery";
+  // delivery items; the database checks it again. Stage 18 (AD-033): "natal",
+  // item of the season page, also an order of its own, by delivery or pickup.
+  channel?: CartChannel;
 };
+
+export type CartChannel = "delivery" | "natal";
 
 // What the home cake builder picked; checkout starts from it and validates again.
 export type CartPreference = { fulfillment: "retirada" | "entrega"; day: string };
@@ -58,12 +61,14 @@ function clampQty(type: ProductKind, qty: number) {
 }
 
 // Stage 14 (AD-023): a cart has up to two parts, each one an order: the
-// ready-now part (delivery or vitrine, never both) and the made-to-order part.
-export type LinePart = "delivery" | "vitrine" | "encomenda";
-export type ReadyKind = "delivery" | "vitrine";
+// ready-now part (delivery, vitrine or natal, never two of them) and the
+// made-to-order part.
+export type LinePart = "delivery" | "natal" | "vitrine" | "encomenda";
+export type ReadyKind = "delivery" | "natal" | "vitrine";
 
 export function linePart(line: Pick<CartLine, "type" | "channel">): LinePart {
   if (line.channel === "delivery") return "delivery";
+  if (line.channel === "natal") return "natal";
   return line.type === "vitrine" || line.type === "vitrine_kg" ? "vitrine" : "encomenda";
 }
 
@@ -77,11 +82,12 @@ export function withLineStore(cart: Cart, line: Pick<CartLine, "type" | "channel
 export function readyKind(cart: Cart): ReadyKind | null {
   const kinds = cart.lines.map(linePart);
   if (kinds.includes("delivery")) return "delivery";
+  if (kinds.includes("natal")) return "natal";
   return kinds.includes("vitrine") ? "vitrine" : null;
 }
 
-// Adding this line would mix delivery with vitrine items (made-to-order items
-// go with either).
+// Adding this line would mix two kinds of ready-now items (delivery, vitrine,
+// natal); made-to-order items go with any.
 export function mixesChannels(cart: Cart, line: Pick<CartLine, "type" | "channel">): boolean {
   const part = linePart(line);
   const current = readyKind(cart);
@@ -100,8 +106,10 @@ export function splitCart(cart: Cart): CartParts {
   return { ready: kind && ready.length ? { kind, lines: ready } : null, made };
 }
 
-// How the ready-now part leaves: delivery by delivery, vitrine by pickup.
-export function readyFulfillment(kind: ReadyKind): "retirada" | "entrega" {
+// How the ready-now part leaves: delivery by delivery, vitrine by pickup, and
+// natal as the customer picks (delivery when not picked yet).
+export function readyFulfillment(kind: ReadyKind, chosen?: "retirada" | "entrega" | null): "retirada" | "entrega" {
+  if (kind === "natal") return chosen ?? "entrega";
   return kind === "delivery" ? "entrega" : "retirada";
 }
 
@@ -170,7 +178,7 @@ export function parseStoredCart(raw: string | null): Cart {
         (l): l is CartLine =>
           typeof l?.key === "string" && typeof l.productId === "string" && Number.isInteger(l.qty) && l.qty > 0,
       )
-      .map(({ channel, ...line }) => (channel === "delivery" ? { ...line, channel } : line));
+      .map(({ channel, ...line }) => (channel === "delivery" || channel === "natal" ? { ...line, channel } : line));
     const preferred = parsePreference(value.preferred);
     return {
       storeSlug: typeof value.storeSlug === "string" ? value.storeSlug : null,

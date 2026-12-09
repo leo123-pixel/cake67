@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { CartButton } from "@/components/site/cart-button";
 import { Toast } from "@/components/site/toast";
-import { listStores } from "@/lib/catalog";
+import { hasSeasonalProducts, listStores } from "@/lib/catalog";
 import "./prototype.css";
+import "./natal.css";
 
 // Header and footer of the approved prototype (AD-012). Section links point
 // at the home, so they work from every page.
-const SECTIONS = [
+type Section = { href: string; label: string; className?: string };
+
+const SECTIONS: Section[] = [
   { href: "/#bolos", label: "Bolos" },
   { href: "/#encomendas", label: "Encomendas" },
   { href: "/#vitrine", label: "Vitrine" },
@@ -16,7 +19,11 @@ const SECTIONS = [
 ];
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const stores = await listStores();
+  const [stores, seasonal] = await Promise.all([listStores(), hasSeasonalProducts()]);
+  // Stage 18 (AD-033): the season page joins the menu while it has products.
+  const sections: Section[] = seasonal
+    ? [{ href: "/natal", label: "Natal", className: "nt-link" }, ...SECTIONS]
+    : SECTIONS;
 
   return (
     <>
@@ -27,8 +34,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <span className="ck-word" />
           </Link>
           <nav className="ck-links" aria-label="Seções">
-            {SECTIONS.map((section) => (
-              <a key={section.href} href={section.href}>
+            {sections.map((section) => (
+              <a key={section.href} href={section.href} className={section.className}>
                 {section.label}
               </a>
             ))}
@@ -49,7 +56,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <div>
             <h4>Navegue</h4>
             <nav aria-label="Rodapé">
-              {SECTIONS.map((section) => (
+              {sections.map((section) => (
                 <a key={section.href} href={section.href}>
                   {section.label}
                 </a>

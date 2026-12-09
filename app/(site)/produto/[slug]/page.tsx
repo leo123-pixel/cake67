@@ -66,6 +66,14 @@ export default async function ProductPage({ params }: Props) {
           {product.delivery && (
             <p className="text-sm tracking-[0.12em] text-cocoa-soft uppercase">Delivery · entrega em Campo Grande</p>
           )}
+          {product.seasonal && (
+            <p className="text-sm tracking-[0.12em] text-cocoa-soft uppercase">
+              <Link href="/natal" className="underline">
+                Natal
+              </Link>{" "}
+              · receba em casa ou retire na loja
+            </p>
+          )}
           {product.description && <p className="text-cocoa-soft">{product.description}</p>}
           <p className="text-2xl tabular-nums text-olive">
             {formatBRL(product.priceCents)}
@@ -85,6 +93,7 @@ export default async function ProductPage({ params }: Props) {
                       availableQty={store.availableQty}
                       storeSlug={store.slug}
                       delivery={product.delivery}
+                      seasonal={product.seasonal}
                     />
                   ) : (
                     <span className="text-xs tracking-[0.12em] text-peach uppercase">Esgotado</span>

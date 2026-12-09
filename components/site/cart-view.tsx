@@ -28,6 +28,7 @@ export function resolveStore(stores: CheckoutStore[], slug: string | null) {
 export const PART_TEXT = {
   delivery: { title: "Delivery · hoje", note: "Entregamos no seu endereço em Campo Grande, no mesmo dia." },
   vitrine: { title: "Vitrine · retirada hoje", note: "Itens da pronta entrega, para retirar na loja." },
+  natal: { title: "Natal · pronta entrega", note: "Chocotones de Natal: receba em casa ou retire na loja (você escolhe no checkout)." },
   encomenda: { title: "Encomenda", note: "Feita para você, com data marcada (antecedência mínima de cada produto)." },
 } as const;
 

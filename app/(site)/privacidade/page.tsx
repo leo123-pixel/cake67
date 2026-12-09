@@ -26,6 +26,11 @@ export default async function PrivacyPage() {
         ) : (
           <p>Fale com a loja pelo WhatsApp para saber como tratamos seus dados.</p>
         )}
+        <p>
+          Com sua permissão nas preferências de cookies, o Pixel e a API de Conversões da Meta ajudam a medir
+          o desempenho dos anúncios. A Meta pode receber identificadores de cookies, informações do navegador
+          e o valor de compras online confirmadas. Você pode mudar sua escolha nas preferências de cookies.
+        </p>
       </section>
     </div>
   );

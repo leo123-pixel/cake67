@@ -3,6 +3,7 @@ import "server-only";
 // site, confirms webhooks and returns. Uses the service role (rule 4): orders
 // and payment_events are not readable by anon, and the payment functions are
 // granted to service_role only.
+import { after } from "next/server";
 import type { Json } from "@/lib/database.types";
 import { siteUrl } from "@/lib/env";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/lib/infinitepay";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatKg } from "@/lib/weight";
+import { metaPurchaseConfig, savePurchaseContext, sendConfirmedPurchase, type MetaAttribution } from "./meta-purchase";
 import { paymentMode } from "./mode";
 import {
   confirmTransaction,
@@ -55,7 +57,17 @@ async function recordEvent(supabase: Admin, event: PaymentEvent): Promise<void> 
 }
 
 export function confirmDeps(supabase: Admin = createAdminClient()): ConfirmDeps {
+  const metaConfig = metaPurchaseConfig();
   return {
+    onConfirmed: metaConfig ? (orderId, transactionNsu, source) => {
+      after(async () => {
+        try {
+          await sendConfirmedPurchase(supabase, metaConfig, orderId, transactionNsu, source);
+        } catch {
+          console.warn("Meta purchase: unexpected event delivery failure");
+        }
+      });
+    } : undefined,
     record: (event) => recordEvent(supabase, event),
     findOrder: async (orderId) => {
       const { data, error } = await supabase
@@ -136,7 +148,9 @@ export function webhookUrl(): string {
   return `${siteUrl()}/api/webhooks/infinitepay`;
 }
 
-export async function startCheckout(code: string, token: string): Promise<StartResult> {
+export async function startCheckout(
+  code: string, token: string, attribution: MetaAttribution | null = null,
+): Promise<StartResult> {
   if (!CODE.test(code) || !TOKEN.test(token)) return REFUSALS.P0002;
   if (paymentMode() !== "infinitepay") return { ok: false, reason: "whatsapp", message: WHATSAPP };
 
@@ -162,6 +176,12 @@ export async function startCheckout(code: string, token: string): Promise<StartR
     return { ok: false, reason: "failed", message: FAILED };
   }
   const begin = data as BeginRow;
+  if (metaPurchaseConfig()) {
+    // The lead ID and aggregate amount also cover split orders paid together.
+    await savePurchaseContext(supabase, begin.order_id, begin.amount_cents, attribution).catch(() => {
+      console.warn("Meta purchase: could not save checkout context");
+    });
+  }
   if (begin.checkout_url) return { ok: true, url: begin.checkout_url };
 
   const account = readAccount(begin.handle);

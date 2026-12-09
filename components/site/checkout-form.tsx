@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { readMarketingConsent } from "@/lib/marketing-consent";
 import { lookupCep, placeCheckout, type PlacedOrder, type Quote } from "@/app/(site)/actions";
 import { madeToOrderStores, readyFulfillment, splitCart, toOrderItems, type CartLine } from "@/lib/cart/cart";
 import { formatWeekdayDate } from "@/lib/datetime";
@@ -56,7 +57,7 @@ async function openPayment(code: string, token: string): Promise<string | null> 
     const response = await fetch("/api/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, token }),
+      body: JSON.stringify({ code, token, marketingConsent: readMarketingConsent() === "accepted" }),
     });
     const result = (await response.json()) as { ok: boolean; url?: string };
     return result.ok && result.url ? result.url : null;

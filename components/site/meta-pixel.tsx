@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-const CONSENT_KEY = "cake67.marketing-consent.v1";
+import { MARKETING_CONSENT_KEY, readMarketingConsent } from "@/lib/marketing-consent";
 const PUBLIC_PATHS = new Set(["/", "/cardapio", "/encomendas", "/natal"]);
 
 type Consent = "accepted" | "rejected";
@@ -48,15 +48,6 @@ function loadPixel(pixelId: string): Pixel {
   return fbq;
 }
 
-function readConsent(): Consent | null {
-  try {
-    const value = localStorage.getItem(CONSENT_KEY);
-    return value === "accepted" || value === "rejected" ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 export function MetaPixel({ pixelId }: { pixelId: string }) {
   const pathname = usePathname();
   const trackable = PUBLIC_PATHS.has(pathname) || /^\/produto\/[^/]+$/.test(pathname);
@@ -66,8 +57,8 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
 
   useEffect(() => {
     function syncConsent(event?: StorageEvent) {
-      if (event && event.key !== CONSENT_KEY && event.key !== null) return;
-      setConsent(readConsent());
+      if (event && event.key !== MARKETING_CONSENT_KEY && event.key !== null) return;
+      setConsent(readMarketingConsent());
     }
     syncConsent();
     window.addEventListener("storage", syncConsent);
@@ -91,7 +82,7 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
 
   function saveConsent(value: Consent) {
     try {
-      localStorage.setItem(CONSENT_KEY, value);
+      localStorage.setItem(MARKETING_CONSENT_KEY, value);
     } catch {
       // Keep the preference for the current visit if storage is unavailable.
     }
@@ -109,7 +100,7 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
           aria-label="Preferências de cookies"
           className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-lg rounded-xl border border-olive/30 bg-linen p-4 text-base text-cocoa shadow-lg"
         >
-          <p className="m-0">Com sua permissão, usamos o Pixel da Meta para medir visitas e o desempenho dos anúncios da Cake 67.</p>
+          <p className="m-0">Com sua permissão, usamos o Pixel e a API de Conversões da Meta para medir visitas, compras e o desempenho dos anúncios da Cake 67.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-md border border-cocoa px-3 py-2" onClick={() => saveConsent("rejected")}>
               Recusar cookies de marketing

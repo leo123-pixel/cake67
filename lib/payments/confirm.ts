@@ -44,6 +44,7 @@ export type ConfirmDeps = {
   account: (handle: string | null) => InfinitePayAccount | null;
   check: (account: InfinitePayAccount, request: CheckRequest, timeoutMs: number) => Promise<CheckResult>;
   settle: (input: SettleInput) => Promise<SettleAction>;
+  onConfirmed?: (orderId: string, transactionNsu: string, source: PaymentSource) => void;
 };
 
 export type ConfirmInput = {
@@ -118,6 +119,7 @@ export async function confirmTransaction(input: ConfirmInput, deps: ConfirmDeps)
   // Repeated webhook: nothing to check or store again.
   if (order.transaction_nsu === input.transactionNsu) {
     await deps.record({ ...scoped, kind: "duplicate" });
+    deps.onConfirmed?.(order.id, input.transactionNsu, input.source);
     return "duplicate";
   }
 
@@ -153,6 +155,9 @@ export async function confirmTransaction(input: ConfirmInput, deps: ConfirmDeps)
   });
   await deps.record({ ...scoped, kind: `settled_${action}`, payload: check.raw });
 
+  if (action === "ok" || action === "duplicate") {
+    deps.onConfirmed?.(order.id, input.transactionNsu, input.source);
+  }
   return action === "ok" ? "paid" : action;
 }
 

@@ -13,13 +13,14 @@ export function ProductCard({ product, storeSlug }: { product: MenuProduct; stor
         href={`/produto/${product.slug}`}
         className={`grid size-[88px] place-items-center sm:size-[110px] ${product.available ? "" : "opacity-50"}`}
       >
+        {/* Square and object-contain: max-h-full did not bind here, so tall photos (drinks) overflowed the card. */}
         <Image
           src={product.imageUrl}
           alt={product.imageAlt}
           width={110}
           height={110}
           unoptimized={product.imageUrl.endsWith(".svg")}
-          className="max-h-full w-auto object-contain drop-shadow-[0_8px_10px_rgba(0,0,0,0.25)]"
+          className="aspect-square w-full object-contain drop-shadow-[0_8px_10px_rgba(0,0,0,0.25)]"
         />
       </Link>
       <div>

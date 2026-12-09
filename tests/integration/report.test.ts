@@ -1,6 +1,7 @@
 // Stage 06 acceptance through the real API: report_summary totals match a
 // hand count for orders moved to a fixed past day, and only admins run it.
-// Removes its orders and users; stock goes back through set_stock.
+// Removes its orders and users. It does not rely on the shop's real stock: it
+// sets 20 units in both stores and puts the original counts back at the end.
 import { existsSync } from "node:fs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -80,10 +81,14 @@ beforeAll(async () => {
   ids.loja1 = stores!.find((s) => s.slug === "estiva")!.id;
   ids.loja2 = stores!.find((s) => s.slug === "afonso-pena")!.id;
   ids.product = product!.id;
-  const { data: stock } = await service!.from("stock").select("store_id, quantity").eq("product_id", ids.product);
-  for (const row of stock!) stockBefore.set(row.store_id, row.quantity);
   admin = await signedInAs("admin", null);
   attendant = await signedInAs("atendente", ids.loja2);
+  for (const storeId of [ids.loja1, ids.loja2]) {
+    const { data: row } = await service!.from("stock").select("quantity").eq("product_id", ids.product).eq("store_id", storeId).maybeSingle();
+    stockBefore.set(storeId, row?.quantity ?? 0);
+    const { error } = await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: storeId, p_quantity: 20 });
+    if (error) throw error;
+  }
 });
 
 afterAll(async () => {
@@ -91,12 +96,12 @@ afterAll(async () => {
   if (codes.length) {
     await service!.from("orders").update({ expires_at: new Date(Date.now() - 60000).toISOString() }).in("code", codes).eq("status", "novo");
     await service!.rpc("expire_orders");
-    // Delivered/confirmed orders consumed stock: put it back with a logged adjustment.
-    for (const [storeId, quantity] of stockBefore) {
-      await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: storeId, p_quantity: quantity });
-    }
-    await service!.from("orders").delete().in("code", codes);
   }
+  // Put the shop's stock back as it was, with a logged adjustment.
+  for (const [storeId, quantity] of stockBefore) {
+    await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: storeId, p_quantity: quantity });
+  }
+  if (codes.length) await service!.from("orders").delete().in("code", codes);
   for (const id of users) await service!.auth.admin.deleteUser(id);
 });
 

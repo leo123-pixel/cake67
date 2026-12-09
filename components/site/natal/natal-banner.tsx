@@ -1,38 +1,33 @@
 import Image from "next/image";
 import Link from "next/link";
 import { natalScript } from "./fonts";
-import { BowDivider, Ribbon } from "./ornaments";
 
-// Stage 18 (AD-033): home highlight of the season, right after the hero.
-// Shown only while a seasonal product is on sale.
+// Stage 18 (AD-033): home highlight of the season, a slim strip right after
+// the hero (a second full banner competed with it). Shown only while a
+// seasonal product is on sale.
 export function NatalBanner({ photos }: { photos: { url: string; alt: string }[] }) {
   return (
-    <section className={`nt-banner ${natalScript.variable}`} aria-labelledby="nt-banner-title">
+    <section className={`nt-strip ${natalScript.variable}`} aria-labelledby="nt-strip-title">
       <div className="nt-lights" aria-hidden="true" />
-      <Ribbon className="nt-ribbon" />
-      <div className="ck-wrap nt-banner-in">
-        <div className="nt-banner-text">
-          <p className="nt-kicker">Cake 67 · Natal 2026</p>
-          <h2 id="nt-banner-title">
-            <span className="nt-script">Natal</span>
-            <span className="nt-sub">Chocotones artesanais</span>
-          </h2>
-          <BowDivider className="nt-bow nt-bow-gold" />
-          <p>Recheio generoso, cobertura de chocolate ao leite e entrega em casa ou retirada na loja.</p>
-          <Link className="nt-cta" href="/natal">
-            Ver os chocotones
-          </Link>
-        </div>
+      <Link className="ck-wrap nt-strip-in" href="/natal">
         {photos.length > 0 && (
-          <Link className="nt-banner-photos" href="/natal" tabIndex={-1} aria-hidden="true">
-            {photos.slice(0, 3).map((photo, i) => (
-              <span key={photo.url} className={`nt-bp nt-bp${i + 1}`}>
-                <Image src={photo.url} alt="" fill sizes="(max-width: 860px) 40vw, 260px" />
+          <span className="nt-strip-photos" aria-hidden="true">
+            {photos.slice(0, 3).map((photo) => (
+              <span key={photo.url} className="nt-sp">
+                <Image src={photo.url} alt="" fill sizes="72px" />
               </span>
             ))}
-          </Link>
+          </span>
         )}
-      </div>
+        <span className="nt-strip-text">
+          <span className="nt-kicker">Natal 2026</span>
+          <span id="nt-strip-title" className="nt-strip-title">
+            <span className="nt-script">Chocotones</span> artesanais
+          </span>
+          <span className="nt-strip-note">Receba em casa ou retire na loja</span>
+        </span>
+        <span className="nt-cta">Ver os chocotones</span>
+      </Link>
     </section>
   );
 }

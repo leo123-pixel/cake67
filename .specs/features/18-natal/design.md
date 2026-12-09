@@ -13,7 +13,7 @@
 - `use-cart.ts`: a pergunta de troca fala do Natal quando é o caso.
 - Checkout: parte `natal` com rádio entrega/retirada (padrão entrega); `readyDelivery` vale para `delivery` e para `natal` com entrega. A action do servidor já é genérica (`ready_fulfillment`).
 - `/natal` (`app/(site)/natal/page.tsx`) com componentes em `components/site/natal/`; fonte de destaque Pinyon Script (next/font) só nos títulos; fotos dos produtos do Storage (`seed/`), fundo e laço em CSS/SVG.
-- Home: `NatalBanner` depois do hero; header recebe `natal` (há produto ativo) do layout.
+- Home: `NatalBanner` depois do hero (tira fina, não um segundo banner grande); header recebe `natal` (há produto ativo) do layout.
 - Produto `/produto/[slug]` de Natal: botão leva o item como `natal`.
 
 ## Painel

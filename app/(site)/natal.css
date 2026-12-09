@@ -1,7 +1,7 @@
-/* Stage 18 (AD-033): the Christmas season (/natal and the home banner), in
+/* Stage 18 (AD-033): the Christmas season (/natal and the home strip), in
    the look of the 2026 catalog: velvet red, blush paper, pine green, gold. */
 
-.nt, .nt-banner {
+.nt, .nt-strip {
   --nt-red: #8f121a;
   --nt-red-deep: #5c0a10;
   --nt-wine: #3f060b;
@@ -18,14 +18,14 @@
 .nt-script { font-family: var(--font-natal-script), "Snell Roundhand", cursive; font-weight: 400; }
 
 /* ---------- Velvet backdrop with twinkling lights ---------- */
-.nt-hero, .nt-banner {
+.nt-hero {
   position: relative; overflow: hidden; isolation: isolate; color: var(--nt-cream);
   background:
     radial-gradient(120% 90% at 78% 20%, #a3171f 0%, transparent 60%),
     radial-gradient(90% 80% at 10% 100%, #6d0c12 0%, transparent 70%),
     linear-gradient(160deg, var(--nt-red) 0%, var(--nt-red-deep) 55%, var(--nt-wine) 100%);
 }
-.nt-hero::before, .nt-banner::before {
+.nt-hero::before {
   /* velvet sheen */
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: repeating-linear-gradient(100deg, rgba(255,255,255,.025) 0 2px, transparent 2px 9px);
@@ -55,7 +55,7 @@
 
 .nt-kicker { font-size: .72rem; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: var(--nt-gold); }
 .nt-sub { display: block; font-family: var(--ck-display); font-size: clamp(1.35rem, 2.6vw, 2rem); letter-spacing: .06em; color: var(--nt-cream); margin-top: -.15em; }
-.nt-hero h1 .nt-script, .nt-banner h2 .nt-script {
+.nt-hero h1 .nt-script {
   display: block; line-height: .9; font-size: clamp(5.2rem, 13vw, 9.5rem);
   background: linear-gradient(180deg, #fff6e2 0%, var(--nt-gold-soft) 45%, var(--nt-gold) 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -175,25 +175,33 @@
 .nt-info p { font-size: .9rem; line-height: 1.65; color: rgba(251,243,230,.85); }
 .nt-info a { color: var(--nt-gold-soft); }
 
-/* ---------- Home banner ---------- */
-.nt-banner-in {
-  display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 64px); align-items: center;
-  padding-block: clamp(44px, 6vw, 80px);
+/* ---------- Home strip ---------- */
+.nt-strip {
+  position: relative; overflow: hidden; isolation: isolate; color: var(--nt-cream);
+  background: linear-gradient(100deg, var(--nt-wine) 0%, var(--nt-red) 45%, var(--nt-red-deep) 100%);
+  border-block: 1px solid rgba(220,184,108,.45);
 }
-.nt-banner h2 { margin: 10px 0 0; }
-.nt-banner h2 .nt-script { font-size: clamp(4.4rem, 10vw, 7.5rem); }
-.nt-banner-text > p:not(.nt-kicker) { max-width: 42ch; line-height: 1.7; color: rgba(251,243,230,.88); margin-bottom: 26px; }
-.nt-banner-photos { position: relative; display: block; height: clamp(260px, 30vw, 360px); }
-.nt-bp {
-  position: absolute; width: 46%; aspect-ratio: 4 / 5; border-radius: 22px; overflow: hidden;
-  box-shadow: 0 0 0 6px var(--nt-cream), 0 24px 44px rgba(0,0,0,.45); transition: transform .4s;
+.nt-strip .nt-lights { height: 100%; opacity: .7; }
+.nt-strip-in {
+  display: flex; align-items: center; gap: clamp(16px, 3vw, 36px); padding-block: 18px;
+  color: inherit; text-decoration: none;
 }
-.nt-bp img { object-fit: cover; }
-.nt-bp1 { left: 4%; top: 12%; transform: rotate(-8deg); }
-.nt-bp2 { left: 27%; top: 0; z-index: 2; transform: rotate(2deg); }
-.nt-bp3 { left: 50%; top: 14%; transform: rotate(9deg); }
-.nt-banner-photos:hover .nt-bp1 { transform: rotate(-11deg) translateX(-8px); }
-.nt-banner-photos:hover .nt-bp3 { transform: rotate(12deg) translateX(8px); }
+.nt-strip-photos { display: flex; flex: none; }
+.nt-sp {
+  position: relative; width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
+  box-shadow: 0 0 0 3px var(--nt-cream), 0 8px 18px rgba(0,0,0,.35);
+}
+.nt-sp + .nt-sp { margin-left: -16px; }
+.nt-sp img { object-fit: cover; }
+.nt-strip-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.nt-strip .nt-kicker { font-size: .64rem; }
+.nt-strip-title { font-family: var(--ck-display); font-size: clamp(1.15rem, 2vw, 1.5rem); line-height: 1.15; }
+.nt-strip-title .nt-script {
+  font-size: 1.75em; line-height: .8; color: var(--nt-gold-soft); margin-right: .1em;
+}
+.nt-strip-note { font-size: .82rem; color: rgba(251,243,230,.82); }
+.nt-strip .nt-cta { flex: none; }
+.nt-strip-in:hover .nt-cta { transform: translateY(-2px); }
 
 .ck-links a.nt-link { color: var(--nt-gold, #dcb86c); opacity: 1; }
 .ck-links a.nt-link::before { content: "✦ "; font-size: .7em; }
@@ -205,16 +213,21 @@
   .nt-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
-  .nt-hero-in, .nt-banner-in { grid-template-columns: 1fr; }
-  .nt-hero-text, .nt-banner-text { text-align: center; }
-  .nt-hero-text .nt-bow, .nt-banner-text .nt-bow { margin-inline: auto; }
-  .nt-lead, .nt-banner-text > p:not(.nt-kicker) { margin-inline: auto; }
+  .nt-hero-in { grid-template-columns: 1fr; }
+  .nt-hero-text { text-align: center; }
+  .nt-hero-text .nt-bow { margin-inline: auto; }
+  .nt-lead { margin-inline: auto; }
   .nt-ctas { justify-content: center; }
   .nt-hero-art { width: min(82%, 380px); }
   .nt-hero-seal { left: -18px; bottom: 16px; width: 124px; }
   .nt-hero-seal .nt-seal-a { font-size: .86rem; }
   .nt-hero-seal .nt-seal-c { font-size: .98rem; }
-  .nt-banner-photos { width: min(100%, 460px); margin-inline: auto; }
+}
+@media (max-width: 720px) {
+  .nt-strip-in { flex-wrap: wrap; gap: 12px 16px; padding-block: 16px; }
+  .nt-sp { width: 52px; height: 52px; }
+  .nt-sp + .nt-sp { margin-left: -14px; }
+  .nt-strip .nt-cta { width: 100%; min-height: 44px; padding-block: 10px; }
 }
 @media (max-width: 560px) {
   .nt-card { grid-template-columns: 1fr; }
@@ -225,5 +238,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .nt-lights { animation: none; }
-  .nt-card, .nt-photo img, .nt-bp, .nt-cta { transition: none; }
+  .nt-card, .nt-photo img, .nt-cta { transition: none; }
 }

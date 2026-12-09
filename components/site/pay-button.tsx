@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { readMarketingConsent } from "@/lib/marketing-consent";
 
 // "Pagar agora" on the order page: opens (or reopens) the InfinitePay link.
 export function PayButton({ code, token, label = "Pagar agora" }: { code: string; token: string; label?: string }) {
@@ -14,7 +15,7 @@ export function PayButton({ code, token, label = "Pagar agora" }: { code: string
         const response = await fetch("/api/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code, token }),
+          body: JSON.stringify({ code, token, marketingConsent: readMarketingConsent() === "accepted" }),
         });
         const result = (await response.json()) as { ok: boolean; url?: string; message?: string };
         if (result.ok && result.url) {

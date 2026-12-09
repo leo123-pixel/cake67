@@ -1,6 +1,7 @@
 // Stage 05 acceptance through the real API: concurrent transitions, store
 // isolation (tables, functions and Realtime) and stock on cancel. Removes the
-// orders and users it creates; stock returns through cancel/expiration.
+// orders and users it creates. It does not rely on the shop's real stock: it
+// sets 20 units in both stores and puts the original counts back at the end.
 import { existsSync } from "node:fs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -23,6 +24,7 @@ const run = randomUUID().slice(0, 8);
 const users: string[] = [];
 const codes: string[] = [];
 const ids = { loja1: "", loja2: "", product: "" };
+const stockBefore = new Map<string, number>();
 
 let admin: Client;
 let attendant: Client;
@@ -72,6 +74,12 @@ beforeAll(async () => {
   ids.product = product!.id;
   admin = await signedInAs("admin", null);
   attendant = await signedInAs("atendente", ids.loja2);
+  for (const storeId of [ids.loja1, ids.loja2]) {
+    const { data: row } = await service!.from("stock").select("quantity").eq("product_id", ids.product).eq("store_id", storeId).maybeSingle();
+    stockBefore.set(storeId, row?.quantity ?? 0);
+    const { error } = await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: storeId, p_quantity: 20 });
+    if (error) throw error;
+  }
 });
 
 afterAll(async () => {
@@ -79,8 +87,12 @@ afterAll(async () => {
   if (codes.length) {
     await service!.from("orders").update({ expires_at: new Date(Date.now() - 60000).toISOString() }).in("code", codes).eq("status", "novo");
     await service!.rpc("expire_orders");
-    await service!.from("orders").delete().in("code", codes);
   }
+  // Put the shop's stock back as it was, with a logged adjustment.
+  for (const [storeId, quantity] of stockBefore) {
+    await admin.rpc("set_stock", { p_product_id: ids.product, p_store_id: storeId, p_quantity: quantity });
+  }
+  if (codes.length) await service!.from("orders").delete().in("code", codes);
   for (const id of users) await service!.auth.admin.deleteUser(id);
 });
 

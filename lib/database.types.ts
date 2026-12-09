@@ -204,6 +204,8 @@ export type Database = {
           in_vitrine: boolean;
           in_delivery: boolean;
           seasonal: boolean;
+          // Stage 20 (AD-036): seasonal product that may be ordered for a date.
+          preorder: boolean;
           sort: number;
           min_qty: number | null;
           step_qty: number | null;
@@ -228,6 +230,7 @@ export type Database = {
           in_vitrine?: boolean;
           in_delivery?: boolean;
           seasonal?: boolean;
+          preorder?: boolean;
           sort?: number;
           min_qty?: number | null;
           step_qty?: number | null;
@@ -385,6 +388,8 @@ export type Database = {
           payment_lead_id: string | null;
           delivery_km: number | null;
           own_delivery: boolean;
+          // Stage 20 (AD-036): made-to-order part made only of Natal preorders.
+          seasonal_preorder: boolean;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -431,6 +436,7 @@ export type Database = {
           payment_lead_id?: string | null;
           delivery_km?: number | null;
           own_delivery?: boolean;
+          seasonal_preorder?: boolean;
         } & Partial<Timestamps>;
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [
@@ -456,6 +462,8 @@ export type Database = {
           options: Json;
           position: number;
           piece_id: string | null;
+          // Stage 20 (AD-036): seasonal product ordered for a date (no stock).
+          preorder: boolean;
         };
         Insert: {
           id?: string;
@@ -469,6 +477,7 @@ export type Database = {
           options?: Json;
           position?: number;
           piece_id?: string | null;
+          preorder?: boolean;
         };
         Update: Partial<Database["public"]["Tables"]["order_items"]["Insert"]>;
         Relationships: [

@@ -17,6 +17,8 @@ export const orderItemSchema = z.object({
   addon_ids: z.array(z.uuid()).max(10).optional(),
   message: z.string().max(60).optional(),
   piece_id: z.uuid().optional(),
+  // Stage 20 (AD-036): Natal product ordered for a date.
+  preorder: z.literal(true).optional(),
 });
 
 export const orderItemsSchema = z.array(orderItemSchema).min(1).max(30);

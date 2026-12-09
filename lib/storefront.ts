@@ -181,6 +181,8 @@ export type ProductPage = {
   alsoDelivery: boolean;
   // Stage 18 (AD-033): product of the season page (delivery or pickup).
   seasonal: boolean;
+  // Stage 20 (AD-036): it may also be ordered for a date (on /natal).
+  preorder: boolean;
   images: { url: string; alt: string }[];
   // pieces: weighed showcase cakes on that store's shelf (stage 10), else null.
   stores: { id: string; slug: string; name: string; availableQty: number | null; pieces: MenuPiece[] | null }[];
@@ -190,7 +192,7 @@ export async function getProductPage(slug: string): Promise<ProductPage | null> 
   const supabase = await createPublicClient();
   const { data: product, error } = await supabase
     .from("products")
-    .select("id, slug, name, description, type, price_cents, store_ids, product_images(path, alt, sort), in_vitrine, in_delivery, seasonal")
+    .select("id, slug, name, description, type, price_cents, store_ids, product_images(path, alt, sort), in_vitrine, in_delivery, seasonal, preorder")
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(`Could not load product: ${error.message}`);
@@ -226,6 +228,7 @@ export async function getProductPage(slug: string): Promise<ProductPage | null> 
     delivery: product.type === "vitrine" && product.in_delivery && !product.in_vitrine,
     alsoDelivery: product.type === "vitrine" && product.in_delivery && product.in_vitrine && !product.seasonal,
     seasonal: product.seasonal,
+    preorder: product.seasonal && product.preorder,
     images: [...product.product_images]
       .sort((a, b) => a.sort - b.sort)
       .map((image) => ({ url: productImageUrl(image.path), alt: image.alt || product.name })),

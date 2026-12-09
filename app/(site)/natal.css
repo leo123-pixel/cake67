@@ -163,6 +163,10 @@
 }
 .nt-add:hover:not(:disabled) { background: var(--nt-green-deep); transform: translateY(-1px); }
 .nt-add:disabled { cursor: not-allowed; opacity: .6; }
+/* Stage 20: "Encomendar para outra data" next to the ready-now button. */
+.nt-actions { display: flex; flex-direction: column; gap: 8px; }
+.nt-add-line { background: transparent; color: var(--nt-green); box-shadow: inset 0 0 0 1.5px var(--nt-green); }
+.nt-add-line:hover:not(:disabled) { background: var(--nt-green); color: var(--nt-cream); }
 .nt-out .nt-photo img { filter: grayscale(.6) brightness(.85); }
 
 .nt-empty { text-align: center; padding-block: 24px; color: var(--color-cocoa); }

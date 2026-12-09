@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { madeToOrderStores, MAX_VITRINE_QTY, splitCart, type CartLine, type ReadyKind } from "@/lib/cart/cart";
+import { madeToOrderStores, MAX_VITRINE_QTY, splitCart, type CartLine, type MadeKind, type ReadyKind } from "@/lib/cart/cart";
 import type { Quote } from "@/app/(site)/actions";
 import { formatBRL } from "@/lib/money";
 import type { CheckoutStore } from "@/lib/storefront";
@@ -30,10 +30,23 @@ export const PART_TEXT = {
   vitrine: { title: "Vitrine · retirada hoje", note: "Itens da pronta entrega, para retirar na loja." },
   natal: { title: "Natal · pronta entrega", note: "Chocotones de Natal: receba em casa ou retire na loja (você escolhe no checkout)." },
   encomenda: { title: "Encomenda", note: "Feita para você, com data marcada (antecedência mínima de cada produto)." },
+  // Stage 20 (AD-036).
+  encomenda_natal: {
+    title: "Encomenda de Natal",
+    note: "Feita para a data que você escolher: receba em casa ou retire na loja (você escolhe no checkout).",
+  },
 } as const;
 
+const SUBTOTAL_OF: Record<ReadyKind | MadeKind, string> = {
+  delivery: "do delivery",
+  vitrine: "da vitrine",
+  natal: "do Natal",
+  encomenda: "da encomenda",
+  encomenda_natal: "da encomenda",
+};
+
 type PartProps = {
-  kind: ReadyKind | "encomenda";
+  kind: ReadyKind | MadeKind;
   lines: CartLine[];
   stores: CheckoutStore[];
   storeSlug: string | null;
@@ -150,7 +163,7 @@ function CartPart({ kind, lines, stores, storeSlug, onStore, onQuote }: PartProp
         <p role="alert" className="text-raspberry">Ajuste os itens marcados (remova ou troque de loja) para continuar.</p>
       )}
       <p className="flex justify-between text-sm">
-        <span>Subtotal {kind === "encomenda" ? "da encomenda" : kind === "delivery" ? "do delivery" : "da vitrine"}</span>
+        <span>Subtotal {SUBTOTAL_OF[kind]}</span>
         <span className="tabular-nums">{quote ? formatBRL(quote.subtotal_cents) : "…"}</span>
       </p>
     </section>
@@ -217,11 +230,13 @@ export function CartView({ stores }: { stores: CheckoutStore[] }) {
           onQuote={(state) => setStates((s) => ({ ...s, ready: state }))}
         />
       )}
-      {parts.made.length > 0 && (
+      {parts.made.length > 0 && parts.madeKind && (
         <CartPart
-          kind="encomenda"
+          kind={parts.madeKind}
           lines={parts.made}
-          stores={madeToOrderStores(stores)}
+          // Stage 20: a Natal preorder goes to any store that sells it, even one
+          // without cake orders (the database refuses a store that does not).
+          stores={parts.madeKind === "encomenda_natal" ? stores : madeToOrderStores(stores)}
           storeSlug={cart.madeStoreSlug ?? cart.storeSlug}
           onStore={setMadeStore}
           onQuote={(state) => setStates((s) => ({ ...s, made: state }))}

@@ -19,6 +19,8 @@ export type MenuProduct = {
   // Weighed showcase cake (stage 10): priceCents is per kg and each piece is
   // one cake on the shelf. null for items sold by unit.
   pieces: MenuPiece[] | null;
+  // Stage 20 (AD-036): Natal product that may be ordered for a date (no stock).
+  preorder?: boolean;
 };
 
 // Display price only; the database recomputes it when quoting and ordering.
@@ -146,7 +148,7 @@ async function loadVitrineCategories(kind: MenuKind) {
   let query = supabase
     .from("categories")
     .select(
-      "id, slug, name, products(id, slug, name, description, price_cents, sort, type, store_ids, product_images(path, alt, sort))",
+      "id, slug, name, products(id, slug, name, description, price_cents, sort, type, store_ids, preorder, product_images(path, alt, sort))",
     )
     .in("products.type", kind === "vitrine" ? ["vitrine", "vitrine_kg"] : ["vitrine"])
     .eq("products.seasonal", kind === "natal");
@@ -191,6 +193,7 @@ export async function listVitrineMenu(storeId: string, kind: MenuKind = "vitrine
             available: availableQty > 0,
             availableQty,
             pieces: productPieces,
+            preorder: product.preorder,
           };
         }),
     }))

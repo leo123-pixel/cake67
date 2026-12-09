@@ -14,7 +14,8 @@ export function OrderRow({ order, showStore }: { order: OrderListItem; showStore
   const when = order.scheduled_for ? formatPickup(order.scheduled_for) : "vitrine";
   const how = order.fulfillment === "entrega" ? (order.own_delivery ? "Entrega da loja" : "Entrega") : "Retirada";
   // Stage 15: Juma deliveries show the courier; "Sem entregador" only while it matters (Pronto).
-  const juma = order.fulfillment === "entrega" && !order.has_made_to_order && !order.own_delivery;
+  // Stage 20: a Natal preorder is delivered by Juma too.
+  const juma = order.fulfillment === "entrega" && (!order.has_made_to_order || order.seasonal_preorder) && !order.own_delivery;
   const call = juma ? latestCall(order.courier_calls) : null;
   const courier = call || (juma && order.status === "pronto") ? courierBadge(call) : null;
 

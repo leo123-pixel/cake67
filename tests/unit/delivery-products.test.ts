@@ -43,7 +43,7 @@ describe("Where a unit product is shown", () => {
 
   it("keeps every other type out of the delivery menu", () => {
     expect(toProductRow(productSchema.parse({ ...base, type: "vitrine_kg" })).in_delivery).toBe(false);
-    expect(toProductRow(productSchema.parse({ ...base, type: "natal", in_delivery: "on" })).in_delivery).toBe(false);
+    expect(toProductRow(productSchema.parse({ ...base, type: "natal", lead_time_hours: "24", in_delivery: "on" })).in_delivery).toBe(false);
     const cake = { ...base, type: "bolo_kg", weights_kg: ["1"], formats: "Redondo", lead_time_hours: "36", in_delivery: "on" };
     expect(toProductRow(productSchema.parse(cake)).in_delivery).toBe(false);
   });

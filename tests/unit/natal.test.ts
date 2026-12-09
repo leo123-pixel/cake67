@@ -5,13 +5,19 @@ import { describe, expect, it } from "vitest";
 import {
   addLine,
   EMPTY_CART,
+  lineKey,
   linePart,
+  madeKind,
   mixesChannels,
+  mixesMade,
   parseStoredCart,
   readyFulfillment,
   readyKind,
   splitCart,
+  toOrderItems,
+  withLineStore,
 } from "@/lib/cart/cart";
+import { orderItemsSchema } from "@/lib/validators/order";
 import { natalBulkWhatsapp, splitAverageWeight } from "@/lib/natal";
 import {
   allowedProductTypes,
@@ -58,15 +64,66 @@ describe("Natal in the cart", () => {
   });
 });
 
+// Stage 20 (AD-036): a Natal product ordered for a date.
+const preorderLine = { productId: A, type: "vitrine" as const, name: "Nutella", imageUrl: img, qty: 1, channel: "natal" as const, options: { preorder: true as const } };
+
+describe("Natal preorder in the cart", () => {
+  const ordered = addLine(EMPTY_CART, preorderLine);
+
+  it("is the made-to-order part, apart from the ready-now unit of the same product", () => {
+    expect(linePart(ordered.lines[0])).toBe("encomenda_natal");
+    expect(madeKind(ordered)).toBe("encomenda_natal");
+    expect(readyKind(ordered)).toBeNull();
+    const both = addLine(natal, preorderLine);
+    expect(both.lines.map((l) => l.key)).toEqual([A, lineKey(A, { preorder: true })]);
+    const parts = splitCart(both);
+    expect(parts.ready?.kind).toBe("natal");
+    expect(parts.made.map((l) => l.key)).toEqual([lineKey(A, { preorder: true })]);
+    expect(parts.madeKind).toBe("encomenda_natal");
+  });
+
+  it("goes with any ready-now part but not with a cake order", () => {
+    const vitrine = addLine(EMPTY_CART, { productId: B, type: "vitrine", name: "Fatia", imageUrl: img, qty: 1 });
+    expect(mixesChannels(vitrine, preorderLine)).toBe(false);
+    expect(mixesMade(vitrine, preorderLine)).toBe(false);
+    const cake = addLine(EMPTY_CART, { productId: B, type: "kit", name: "Kit", imageUrl: img, qty: 1 });
+    expect(mixesMade(cake, preorderLine)).toBe(true);
+    expect(mixesMade(ordered, { type: "kit" })).toBe(true);
+    expect(mixesMade(ordered, preorderLine)).toBe(false);
+  });
+
+  it("keeps its store as the made-to-order store", () => {
+    const cart = withLineStore({ ...natal, storeSlug: "cake67-jeriba" }, preorderLine, "estiva");
+    expect(cart).toMatchObject({ storeSlug: "cake67-jeriba", madeStoreSlug: "estiva" });
+  });
+
+  it("sends the preorder flag to the database and survives the saved cart", () => {
+    const items = toOrderItems(ordered);
+    expect(items).toEqual([{ product_id: A, qty: 1, preorder: true }]);
+    expect(orderItemsSchema.safeParse(items).success).toBe(true);
+    expect(orderItemsSchema.safeParse([{ product_id: A, qty: 1, preorder: false }]).success).toBe(false);
+    const stored = parseStoredCart(JSON.stringify(ordered));
+    expect(linePart(stored.lines[0])).toBe("encomenda_natal");
+  });
+});
+
 describe("Natal product type in the panel", () => {
   const base = { name: "Chocotone Nutella", category_id: A, price: "147,90", active: "on" };
 
   it("saves as a seasonal unit product", () => {
-    const row = toProductRow(productSchema.parse({ ...base, type: "natal" }));
-    expect(row).toMatchObject({ type: "vitrine", seasonal: true, in_delivery: false, price_cents: 14790 });
+    const row = toProductRow(productSchema.parse({ ...base, type: "natal", lead_time_hours: "24" }));
+    expect(row).toMatchObject({ type: "vitrine", seasonal: true, in_delivery: false, price_cents: 14790, preorder: false });
     expect(storedProductType("natal")).toBe("vitrine");
     expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", in_vitrine: "on" })).seasonal).toBe(false);
     expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", in_delivery: "on" })).seasonal).toBe(false);
+  });
+
+  it("takes preorders with a lead time (stage 20)", () => {
+    const row = toProductRow(productSchema.parse({ ...base, type: "natal", preorder: "on", lead_time_hours: "24" }));
+    expect(row).toMatchObject({ seasonal: true, preorder: true, lead_time_hours: 24 });
+    // Only a Natal product takes preorders (the database checks it too).
+    expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", in_vitrine: "on", preorder: "on" })).preorder).toBe(false);
+    expect(productSchema.safeParse({ ...base, type: "natal", preorder: "on", lead_time_hours: "-1" }).success).toBe(false);
   });
 
   it("turns the saved columns back into the form type", () => {
@@ -75,7 +132,7 @@ describe("Natal product type in the panel", () => {
   });
 
   it("needs a vitrine category and is open to the attendants of every store", () => {
-    const natal = productSchema.parse({ ...base, type: "natal" });
+    const natal = productSchema.parse({ ...base, type: "natal", lead_time_hours: "24" });
     expect(productCategoryProblem(natal, "vitrine")).toBeNull();
     expect(productCategoryProblem(natal, "encomenda")).toMatch(/categoria de vitrine/);
     expect(allowedProductTypes(false)).toContain("natal");

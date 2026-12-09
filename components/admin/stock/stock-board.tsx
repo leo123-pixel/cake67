@@ -67,7 +67,7 @@ export function StockBoard({ storeId, groups, hidden, historyBase, isAdmin }: Pr
           <ul className="space-y-2">
             {group.items.map((item) => (
               <Row
-                key={item.productId}
+                key={`${storeId}:${item.productId}`}
                 item={item}
                 storeId={storeId}
                 historyHref={history(item.productId)}
@@ -86,7 +86,7 @@ export function StockBoard({ storeId, groups, hidden, historyBase, isAdmin }: Pr
           <ul className="mt-3 space-y-2">
             {hiddenItems.map((item) => (
               <Row
-                key={item.productId}
+                key={`${storeId}:${item.productId}`}
                 item={item}
                 storeId={storeId}
                 note={`Fora do site: ${item.hiddenReason}`}
@@ -103,7 +103,9 @@ export function StockBoard({ storeId, groups, hidden, historyBase, isAdmin }: Pr
 
 type RowProps = { item: StockItem; storeId: string; note?: string; historyHref: string; actions: MenuAction[] };
 
-// Counted items get +/−; weighed cakes list their pieces.
+// Counted items get +/− and a typed quantity; weighed cakes list their pieces.
+// Rows are keyed by store and product: switching store remounts them, so a
+// row's pending writes always go to the store it was showing.
 function Row({ item, storeId, note, historyHref, actions }: RowProps) {
   if (item.pieces) {
     return (

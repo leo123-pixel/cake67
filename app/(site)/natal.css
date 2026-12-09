@@ -105,7 +105,7 @@
   background:
     radial-gradient(60% 40% at 50% 0%, rgba(255,255,255,.65), transparent 70%),
     var(--nt-blush);
-  padding-block: clamp(48px, 7vw, 96px);
+  padding-block: clamp(48px, 7vw, 96px) clamp(40px, 5vw, 64px);
 }
 .nt-frame {
   position: relative; border: 1.5px solid var(--nt-green); border-radius: 30px;
@@ -169,11 +169,19 @@
 .nt-empty p { max-width: 44ch; margin-inline: auto; line-height: 1.7; }
 
 /* ---------- How it leaves ---------- */
-.nt-info { background: var(--nt-green-deep); color: var(--nt-cream); padding-block: clamp(40px, 6vw, 72px); }
-.nt-info-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
-.nt-info h3 { font-family: var(--ck-display); font-weight: 400; font-size: 1.3rem; color: var(--nt-gold); margin-bottom: 8px; }
-.nt-info p { font-size: .9rem; line-height: 1.65; color: rgba(251,243,230,.85); }
-.nt-info a { color: var(--nt-gold-soft); }
+.nt-info { background: var(--nt-blush); color: var(--color-cocoa); padding-block: 0 clamp(56px, 7vw, 96px); }
+.nt-info-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(14px, 2vw, 22px); }
+.nt-info-grid > div {
+  position: relative; background: #fffaf9; border: 1px solid var(--nt-line); border-radius: 22px;
+  padding: 26px 22px 22px; box-shadow: 0 16px 34px -26px rgba(92,10,16,.4);
+}
+.nt-info-grid > div::before {
+  content: ""; position: absolute; top: 0; left: 22px; width: 36px; height: 3px; border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, var(--nt-price), var(--nt-gold));
+}
+.nt-info h3 { font-family: var(--ck-display); font-weight: 400; font-size: 1.25rem; color: var(--nt-green); margin-bottom: 8px; }
+.nt-info p { font-size: .88rem; line-height: 1.65; }
+.nt-info a { color: var(--nt-price); font-weight: 600; }
 
 /* ---------- Home strip ---------- */
 .nt-strip {

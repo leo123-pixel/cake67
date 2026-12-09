@@ -108,7 +108,11 @@ async function loadCourier(code: string, token: string): Promise<CustomerCourier
   return getOrderCourier(code, token);
 }
 
-export const metadata: Metadata = { title: "Seu pedido", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: "Seu pedido",
+  robots: { index: false, follow: false },
+  referrer: "origin",
+};
 
 type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ t?: string; pagamento?: string }> };
 

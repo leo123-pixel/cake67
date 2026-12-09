@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { deliveryAddressSchema } from "@/lib/delivery/address";
 import { getOwnDelivery, ownDeliveryFee } from "@/lib/delivery/own";
 import { getDeliveryQuote } from "@/lib/delivery/quote";
@@ -204,6 +205,10 @@ export async function placeCheckout(parts: CheckoutParts, form: Record<string, s
       delivery_quote_id: quotes[name] ?? null,
     })),
   });
+
+  // An order holds stock: drop the cached catalog so "Esgotado" shows at once.
+  // A sold-out error means the cached catalog was behind, so drop it too.
+  if (!error || error.code === "CK010") clearCatalogCache();
 
   if (!error) {
     const result = data as { orders: { code: string; token: string }[] };

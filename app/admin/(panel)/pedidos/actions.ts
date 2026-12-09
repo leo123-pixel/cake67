@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure } from "@/lib/admin/common";
 import { getStaffContext } from "@/lib/auth";
 import { callCourier, cancelCourier, refreshOrderCourier, type CourierResult } from "@/lib/delivery/courier";
@@ -28,6 +29,7 @@ function failure(context: string, error: { message: string; code?: string }): Or
 function refresh(orderId: string) {
   revalidatePath("/admin", "layout");
   revalidatePath(`/admin/pedidos/${orderId}`);
+  clearCatalogCache();
 }
 
 export async function advanceOrder(orderId: string, from: string, to: string): Promise<OrderActionResult> {

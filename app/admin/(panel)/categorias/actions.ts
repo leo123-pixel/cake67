@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure, isUniqueViolation, nextSort, uniqueSlug } from "@/lib/admin/common";
 import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
 import { categorySchema } from "@/lib/validators/catalog";
@@ -37,6 +38,7 @@ export async function createCategory(_prev: ActionState, formData: FormData): Pr
   if (error) return dbFailure("createCategory", error);
 
   revalidatePath("/admin/categorias");
+  clearCatalogCache();
   return { ok: true, message: `Categoria "${row.name}" criada.` };
 }
 
@@ -51,6 +53,7 @@ export async function updateCategory(id: string, _prev: ActionState, formData: F
   if (error) return dbFailure("updateCategory", error);
 
   revalidatePath("/admin/categorias");
+  clearCatalogCache();
   return { ok: true, message: "Salvo." };
 }
 
@@ -66,6 +69,7 @@ export async function setCategoryActive(id: string, active: boolean): Promise<Ac
   if (error) return dbFailure("setCategoryActive", error);
 
   revalidatePath("/admin/categorias");
+  clearCatalogCache();
   return { ok: true };
 }
 
@@ -95,6 +99,7 @@ export async function duplicateCategory(id: string): Promise<ActionState> {
   if (error) return dbFailure("duplicateCategory", error);
 
   revalidatePath("/admin/categorias");
+  clearCatalogCache();
   return { ok: true, message: `Categoria "${name}" criada.` };
 }
 
@@ -114,5 +119,6 @@ export async function deleteCategory(id: string): Promise<ActionState> {
   if (error) return dbFailure("deleteCategory", error);
 
   revalidatePath("/admin/categorias");
+  clearCatalogCache();
   return { ok: true };
 }

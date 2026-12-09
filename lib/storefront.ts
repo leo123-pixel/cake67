@@ -98,7 +98,7 @@ type ShowcaseRow = {
 // Every active cake for the home, including pending prices (list_cake_showcase).
 export async function listCakeShowcase(): Promise<ShowcaseCake[]> {
   const supabase = await createPublicClient();
-  const { data, error } = await supabase.rpc("list_cake_showcase");
+  const { data, error } = await supabase.rpc("list_cake_showcase", undefined, { get: true });
   if (error) throw new Error(`Could not load cakes: ${error.message}`);
   const rows = data as unknown as ShowcaseRow[];
   const { data: images, error: imagesError } = await supabase
@@ -343,7 +343,7 @@ export type PublicSettings = {
 
 export async function getPublicSettings(): Promise<PublicSettings> {
   const supabase = await createPublicClient();
-  const { data, error } = await supabase.rpc("get_public_settings");
+  const { data, error } = await supabase.rpc("get_public_settings", undefined, { get: true });
   if (error || !data) throw new Error(`Could not load settings: ${error?.message ?? "empty"}`);
   return data as PublicSettings;
 }

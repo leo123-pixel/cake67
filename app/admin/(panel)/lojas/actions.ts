@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure, isUniqueViolation, nextSort, uniqueSlug } from "@/lib/admin/common";
 import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
@@ -22,6 +23,7 @@ export async function saveStore(storeId: string | null, _prev: ActionState, form
     const { error } = await supabase.from("stores").update(row).eq("id", storeId);
     if (error) return { ...dbFailure("updateStore", error), values };
     revalidatePath("/admin/lojas", "layout");
+    clearCatalogCache();
     return { ok: true, message: "Loja salva." };
   }
 
@@ -36,5 +38,6 @@ export async function saveStore(storeId: string | null, _prev: ActionState, form
   if (error) return { ...dbFailure("createStore", error), values };
 
   revalidatePath("/admin/lojas", "layout");
+  clearCatalogCache();
   redirect("/admin/lojas");
 }

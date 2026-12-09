@@ -211,12 +211,10 @@ export async function listSeasonalMenus(stores: Store[]): Promise<{ store: Store
 // Header link and home banner: whether any seasonal product is visible.
 export async function hasSeasonalProducts(): Promise<boolean> {
   const supabase = await createPublicClient();
-  const { count, error } = await supabase
-    .from("products")
-    .select("id", { count: "exact", head: true })
-    .eq("seasonal", true);
+  // A plain GET (not a HEAD count) so the answer goes through the catalog cache.
+  const { data, error } = await supabase.from("products").select("id").eq("seasonal", true).limit(1);
   if (error) throw new Error(`Could not check seasonal products: ${error.message}`);
-  return (count ?? 0) > 0;
+  return data.length > 0;
 }
 
 // Drops weighed cakes (and the categories left empty) for places that only

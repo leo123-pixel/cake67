@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure, isUniqueViolation, nextSort, uniqueSlug } from "@/lib/admin/common";
 import { getAdminContext, getProductManagerContext, NOT_ALLOWED, productStoreId } from "@/lib/auth";
 import { getAdminProduct, getManagedStore, type ManagedStore } from "@/lib/admin/products";
@@ -104,6 +105,7 @@ export async function saveProduct(
   if (addonError) return { ...dbFailure("setProductAddons", addonError), values };
 
   revalidatePath("/admin/produtos", "layout");
+  clearCatalogCache();
   if (!productId) redirect(`/admin/produtos/${id}?criado=1`);
   return { ok: true, message: "Produto salvo." };
 }
@@ -138,6 +140,7 @@ export async function addProductImage(productId: string, path: string): Promise<
   }
 
   revalidatePath(`/admin/produtos/${productId}`);
+  clearCatalogCache();
   return { ok: true };
 }
 
@@ -149,6 +152,7 @@ export async function updateImageAlt(imageId: string, _prev: ActionState, formDa
   const { data, error } = await context.supabase.from("product_images").update({ alt }).eq("id", imageId).select("id");
   if (error) return dbFailure("updateImageAlt", error);
   if (data.length === 0) return NOT_ALLOWED;
+  clearCatalogCache();
   return { ok: true, message: "Salvo." };
 }
 
@@ -177,6 +181,7 @@ export async function deleteProduct(productId: string): Promise<ActionState> {
 function revalidateCatalog() {
   revalidatePath("/admin/produtos", "layout");
   revalidatePath("/admin/estoque", "layout");
+  clearCatalogCache();
 }
 
 // "Ativar / desativar" from the lists: same as the "Mostrar no site" checkbox.
@@ -285,5 +290,6 @@ export async function removeProductImage(imageId: string): Promise<ActionState> 
   }
 
   revalidatePath(`/admin/produtos/${data.product_id}`);
+  clearCatalogCache();
   return { ok: true };
 }

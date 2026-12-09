@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { getAdminContext, getProductManagerContext, NOT_ALLOWED } from "@/lib/auth";
 import type { ActionState } from "@/lib/validators/common";
 
@@ -34,5 +35,6 @@ export async function reorderItems(table: keyof typeof SORTABLE, ids: string[]):
   }
 
   revalidatePath(SORTABLE[input.data.table], "layout");
+  clearCatalogCache();
   return { ok: true };
 }

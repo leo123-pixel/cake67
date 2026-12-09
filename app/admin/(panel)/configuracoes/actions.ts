@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure } from "@/lib/admin/common";
 import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
@@ -20,5 +21,6 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
   if (!data.length) return { ...NOT_ALLOWED, values };
 
   revalidatePath("/admin", "layout");
+  clearCatalogCache();
   return { ok: true, message: "Configurações salvas. Valem a partir do próximo pedido." };
 }

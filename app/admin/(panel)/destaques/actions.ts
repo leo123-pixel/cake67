@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { clearCatalogCache } from "@/lib/catalog-cache";
 import { dbFailure, nextSort } from "@/lib/admin/common";
 import { getAdminContext, NOT_ALLOWED } from "@/lib/auth";
 import { invalid, readForm, type ActionState } from "@/lib/validators/common";
@@ -26,6 +27,7 @@ export async function saveHighlight(
   if (error) return { ...dbFailure("saveHighlight", error), values };
 
   revalidatePath("/admin/destaques", "layout");
+  clearCatalogCache();
   if (!highlightId) redirect("/admin/destaques");
   return { ok: true, message: "Destaque salvo." };
 }
@@ -38,5 +40,6 @@ export async function deleteHighlight(highlightId: string): Promise<ActionState>
   if (error) return dbFailure("deleteHighlight", error);
 
   revalidatePath("/admin/destaques", "layout");
+  clearCatalogCache();
   redirect("/admin/destaques");
 }

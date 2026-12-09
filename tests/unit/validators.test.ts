@@ -17,7 +17,7 @@ describe("productSchema", () => {
   const base = { name: "Água com gás", category_id: CATEGORY, price: "6,50", active: "on" };
 
   it("accepts a vitrine product and converts the price", () => {
-    const result = productSchema.parse({ ...base, type: "vitrine" });
+    const result = productSchema.parse({ ...base, type: "vitrine", in_vitrine: "on" });
     expect(result.price_cents).toBe(650);
     expect(result.active).toBe(true);
     expect(result.price_pending).toBe(false);
@@ -25,9 +25,9 @@ describe("productSchema", () => {
   });
 
   it("requires a valid price unless it is pending", () => {
-    expect(errorsOf(productSchema.safeParse({ ...base, type: "vitrine", price: "" }))).toHaveProperty("price");
-    expect(errorsOf(productSchema.safeParse({ ...base, type: "vitrine", price: "abc" }))).toHaveProperty("price");
-    const pending = productSchema.parse({ ...base, type: "vitrine", price: "", price_pending: "on" });
+    expect(errorsOf(productSchema.safeParse({ ...base, type: "vitrine", in_vitrine: "on", price: "" }))).toHaveProperty("price");
+    expect(errorsOf(productSchema.safeParse({ ...base, type: "vitrine", in_vitrine: "on", price: "abc" }))).toHaveProperty("price");
+    const pending = productSchema.parse({ ...base, type: "vitrine", in_vitrine: "on", price: "", price_pending: "on" });
     expect(pending.price_cents).toBe(0);
     expect(pending.price_pending).toBe(true);
   });
@@ -70,7 +70,7 @@ describe("productSchema", () => {
     const cake = { ...base, type: "bolo_kg", weights_kg: ["1"], formats: "Redondo", lead_time_hours: "36" };
     expect(toProductRow(productSchema.parse({ ...cake, featured: "on" })).featured).toBe(true);
     expect(toProductRow(productSchema.parse(cake)).featured).toBe(false);
-    expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", featured: "on" })).featured).toBe(false);
+    expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", in_vitrine: "on", featured: "on" })).featured).toBe(false);
   });
 
   it("requires min and step for cento", () => {
@@ -86,7 +86,7 @@ describe("productSchema", () => {
   });
 
   it("rejects a missing name and category", () => {
-    const errors = errorsOf(productSchema.safeParse({ ...base, type: "vitrine", name: " ", category_id: "" }));
+    const errors = errorsOf(productSchema.safeParse({ ...base, type: "vitrine", in_vitrine: "on", name: " ", category_id: "" }));
     expect(errors).toHaveProperty("name");
     expect(errors).toHaveProperty("category_id");
   });
@@ -186,8 +186,8 @@ describe("attendant store products (stage 16)", () => {
   const showcaseOnly = { id: STORE, accepts_made_to_order: false };
 
   it("offers made-to-order types only where the store takes orders", () => {
-    expect(allowedProductTypes(true)).toEqual(["vitrine", "delivery", "natal", "vitrine_kg", "bolo_kg", "cento", "kit"]);
-    expect(allowedProductTypes(false)).toEqual(["vitrine", "delivery", "natal", "vitrine_kg"]);
+    expect(allowedProductTypes(true)).toEqual(["vitrine", "natal", "vitrine_kg", "bolo_kg", "cento", "kit"]);
+    expect(allowedProductTypes(false)).toEqual(["vitrine", "natal", "vitrine_kg"]);
   });
 
   it("is the attendant's product only when sold only in their store", () => {

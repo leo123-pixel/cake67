@@ -45,7 +45,7 @@ async function canEditProduct({ supabase, store }: ProductContext, productId: st
 
 function typeProblem(store: ManagedStore | null, type: Parameters<typeof isStoreProduct>[0]["type"]): string | null {
   if (!store || allowedProductTypes(store.accepts_made_to_order).includes(type)) return null;
-  return `A ${store.name} não aceita encomenda: use Unitário, Delivery, Natal ou Bolo inteiro`;
+  return `A ${store.name} não aceita encomenda: use Unitário, Natal ou Bolo inteiro`;
 }
 
 export async function saveProduct(
@@ -69,7 +69,7 @@ export async function saveProduct(
     return { ok: false, message: "Confira os campos destacados.", fieldErrors: { type: [wrongType] }, values };
   }
   const { data: category } = await supabase.from("categories").select("kind").eq("id", parsed.data.category_id).maybeSingle();
-  const categoryProblem = productCategoryProblem(parsed.data.type, category?.kind ?? null);
+  const categoryProblem = productCategoryProblem(parsed.data, category?.kind ?? null);
   if (categoryProblem) {
     return { ok: false, message: "Confira os campos destacados.", fieldErrors: { category_id: [categoryProblem] }, values };
   }
@@ -221,7 +221,8 @@ export async function duplicateProduct(productId: string): Promise<ActionState> 
         category_id: source.category_id,
         description: source.description,
         type: source.type,
-        delivery_only: source.delivery_only,
+        in_vitrine: source.in_vitrine,
+        in_delivery: source.in_delivery,
         seasonal: source.seasonal,
         price_cents: source.price_cents,
         price_pending: source.price_pending,

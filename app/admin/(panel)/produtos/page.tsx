@@ -10,6 +10,7 @@ import { productStoreId, requireProductManager } from "@/lib/auth";
 import { productImageUrl } from "@/lib/images";
 import { formatBRL } from "@/lib/money";
 import { PRODUCT_TYPE_LABELS } from "@/lib/report";
+import { productKindLabel } from "@/lib/validators/product";
 import { allowedProductTypes } from "@/lib/validators/product";
 
 export const metadata: Metadata = { title: "Produtos" };
@@ -81,7 +82,7 @@ export default async function ProductsPage({ searchParams }: Props) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{product.name}</p>
                   <p className="truncate text-sm text-cocoa-soft">
-                    {product.categoryName} · {product.seasonal ? "Natal" : product.delivery_only ? "Delivery" : PRODUCT_TYPE_LABELS[product.type]}
+                    {product.categoryName} · {productKindLabel(product, PRODUCT_TYPE_LABELS)}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1 text-sm">

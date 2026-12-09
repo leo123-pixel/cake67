@@ -6,5 +6,5 @@
 - [x] T4 Carrinho, checkout, `/natal` e action do checkout
 - [x] T5 Testes unitários e de integração
 - [x] T6 Migration aplicada no projeto pelo conector antes do deploy
-- [ ] T7 PR e deploy (com o ok do Leonardo)
-- [ ] T8 Leonardo: horário da Jeribá em Lojas, lojas nos chocotones e `npm run test:integration`
+- [x] T7 PR e deploy (com o ok do Leonardo): PR #77 mergeado e em produção (2026-12-09)
+- [ ] T8 Leonardo: horário da Jeribá em Lojas e lojas nos chocotones (`npm run test:integration` passou em 2026-12-09)

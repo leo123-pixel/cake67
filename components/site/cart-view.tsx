@@ -60,7 +60,7 @@ function CartPart({ kind, lines, stores, storeSlug, onStore, onQuote }: PartProp
       </div>
       <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
         Loja
-        <select value={store?.slug ?? ""} onChange={(e) => onStore(e.target.value)} className="field-input w-auto">
+        <select value={store?.slug ?? ""} onChange={(e) => onStore(e.target.value)} className="field-input w-full min-w-0 max-w-full truncate sm:w-auto">
           {stores.map((s) => (
             <option key={s.id} value={s.slug}>
               {s.name} · {s.address}

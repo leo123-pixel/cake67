@@ -1,12 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { dbFailure } from "@/lib/admin/common";
 import { getStaffContext } from "@/lib/auth";
 import type { ActionState } from "@/lib/validators/common";
 import { MAX_STOCK, parseCountForm, stockDelta } from "@/lib/validators/stock";
 import { MAX_PIECE_GRAMS, MIN_PIECE_GRAMS } from "@/lib/weight";
+import { CATALOG_TAG } from "@/lib/supabase/public";
 
 export type StockResult = { ok: boolean; quantity?: number; message?: string };
 
@@ -35,6 +36,7 @@ export async function adjustStock(productId: string, storeId: string, delta: num
   if (error) return stockFailure("adjustStock", error);
 
   revalidatePath("/admin/estoque", "layout");
+  revalidateTag(CATALOG_TAG);
   return { ok: true, quantity: data };
 }
 
@@ -54,6 +56,7 @@ export async function setStock(productId: string, storeId: string, quantity: num
   if (error) return stockFailure("setStock", error);
 
   revalidatePath("/admin/estoque", "layout");
+  revalidateTag(CATALOG_TAG);
   return { ok: true, quantity: data };
 }
 
@@ -74,6 +77,7 @@ export async function countStock(storeId: string, _prev: ActionState, formData: 
   }
 
   revalidatePath("/admin/estoque", "layout");
+  revalidateTag(CATALOG_TAG);
   return {
     ok: true,
     message: data === 0 ? "Nenhuma quantidade mudou." : `${data} ${data === 1 ? "item atualizado" : "itens atualizados"}.`,
@@ -97,6 +101,7 @@ async function pieceCall(name: string, call: RpcCall): Promise<PieceResult> {
   const { error } = await call(context.supabase);
   if (error) return stockFailure(name, error);
   revalidatePath("/admin/estoque", "layout");
+  revalidateTag(CATALOG_TAG);
   return { ok: true };
 }
 

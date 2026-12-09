@@ -1,9 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { getAdminContext, getProductManagerContext, NOT_ALLOWED } from "@/lib/auth";
 import type { ActionState } from "@/lib/validators/common";
+import { CATALOG_TAG } from "@/lib/supabase/public";
 
 const SORTABLE = {
   categories: "/admin/categorias",
@@ -34,5 +35,6 @@ export async function reorderItems(table: keyof typeof SORTABLE, ids: string[]):
   }
 
   revalidatePath(SORTABLE[input.data.table], "layout");
+  revalidateTag(CATALOG_TAG);
   return { ok: true };
 }

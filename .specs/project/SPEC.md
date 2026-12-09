@@ -13,7 +13,7 @@ Documento de referência para construir o sistema no repositório `leo123-pixel/
 | Baixa de estoque | Reserva ao criar o pedido. Cancelado ou expirado devolve ao estoque |
 | Encomendas | Sem limite de capacidade por dia no MVP. Só antecedência mínima por produto |
 | Pedido | Gravado no sistema com número e status. Em seguida o cliente abre o WhatsApp da loja com o resumo pronto (link wa.me). Pagamento combinado no WhatsApp. A partir da etapa 12 (AD-021), pedido só de vitrine (retirada, ou entrega com taxa calculada) é pago no site pela InfinitePay, na conta da loja; encomenda continua no WhatsApp. A partir da etapa 14 (AD-023): carrinho com itens de hoje e encomenda vira **dois pedidos ligados**, cada um com sua loja; a encomenda também paga online (ou combina no WhatsApp); partes da mesma loja pagam num link só |
-| Entrega | Retirada na loja ou "quero entrega". Endereço em campos; a taxa é calculada no site pela **Juma Entregas** e entra no total. Se a Juma não calcular, a taxa é combinada no WhatsApp (etapa 11, AD-020; antes: taxa e endereço combinados no WhatsApp). A partir da etapa 13 (AD-022): a **vitrine é só retirada**; entrega é pelo **Delivery**, cardápio próprio num pedido separado (desde a etapa 17, AD-032, são os produtos de tipo **Delivery**, em qualquer categoria; antes, categorias de tipo `delivery`); encomenda continua com retirada ou entrega. A partir da etapa 14 (AD-023): entrega de encomenda só pela loja configurada (Afonso Pena), com carro próprio e taxa por distância (R$ 20 até 4 km, + R$ 5 por km começado até 7 km, acima disso a combinar); CEP preenchido pelo ViaCEP |
+| Entrega | Retirada na loja ou "quero entrega". Endereço em campos; a taxa é calculada no site pela **Juma Entregas** e entra no total. Se a Juma não calcular, a taxa é combinada no WhatsApp (etapa 11, AD-020; antes: taxa e endereço combinados no WhatsApp). A partir da etapa 13 (AD-022): a **vitrine é só retirada**; entrega é pelo **Delivery**, cardápio próprio num pedido separado (desde a etapa 17, AD-032, são os produtos de tipo **Delivery**, em qualquer categoria; antes, categorias de tipo `delivery`); encomenda continua com retirada ou entrega. A partir da etapa 14 (AD-023): entrega de encomenda só pela loja configurada (Afonso Pena), com carro próprio e taxa por distância (R$ 20 até 4 km, + R$ 5 por km começado até 7 km, acima disso a combinar); CEP preenchido pelo ViaCEP. A partir da etapa 18 (AD-033): produtos de **Natal** (página `/natal`) saem por entrega ou retirada, à escolha do cliente, num pedido próprio |
 | Cliente | Sem conta. Nome, WhatsApp e observações ficam no pedido |
 | Painel | Perfis admin (dona) e atendente (vinculado a uma loja) |
 | Painel no MVP | Produtos com fotos, estoque, pedidos, categorias, destaques da home, lojas e horários, relatório simples, usuários |
@@ -56,6 +56,7 @@ Valores em centavos (`integer`). Datas em `timestamptz`, fuso de exibição `Ame
 - `id`, `category_id`, `name`, `slug`, `description`, `active`, `featured`, `sort`
 - `type`: `vitrine` | `bolo_kg` | `cento` | `kit`
 - `delivery_only` (etapa 17, AD-032): produto `vitrine` vendido só no Delivery (no painel, o tipo "Delivery"); fica em qualquer categoria e nunca aparece na vitrine
+- `seasonal` (etapa 18, AD-033): produto `vitrine` da época (no painel, o tipo "Natal"); aparece só em `/natal`, sai por entrega ou retirada à escolha do cliente e forma um pedido próprio (canal `sazonal`); não combina com `delivery_only`
 - `price_cents`: preço unitário (vitrine), preço do cento (cento) ou preço do kit (kit). No `bolo_kg` é o preço por kg
 - `min_qty`, `step_qty`: para `cento`, padrão 25 e 25
 - `lead_time_hours`: antecedência mínima para encomendas (padrão 36; era 48 até 2026-12-03)
@@ -140,6 +141,7 @@ Para entrega, a linha vira "Entrega em …" com o endereço e, depois do subtota
 - **Produto**: fotos, descrição, preço, lojas onde tem.
 - **Encomendas**: calculadora de convidados (tabela de tamanhos do cardápio em `lib/cake.ts`: Redondo Mini a GG, Régua e Retangular P a G, cada um com faixa de peso e fatias; cobra o peso mínimo da faixa e a diferença da pesagem é paga na retirada), configurador de bolo (sabor, peso, formato, adicionais, frase), cento (quantidade em passos de 25) e kits.
 - **Carrinho e checkout**: resumo, escolha de loja, data e hora (respeitando antecedência e horário), dados do cliente, aviso de privacidade.
+- **Natal** (`/natal`, etapa 18, AD-033): visual do catálogo de Natal, produtos de tipo Natal por loja com foto, descrição, peso médio, preço e "Esgotado"; link no menu e faixa na home só enquanto houver produto de Natal visível.
 - **Pedido recebido** (`/pedido/[code]`): número, resumo e botão para o WhatsApp.
 - **Política de privacidade**.
 

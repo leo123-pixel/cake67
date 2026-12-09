@@ -6,8 +6,16 @@ import { HomeBuilder } from "@/components/site/home/home-builder";
 import { HomeVitrine } from "@/components/site/home/home-vitrine";
 import { Cakelovers, StoresSection } from "@/components/site/home/stores-section";
 import { JsonLd } from "@/components/site/json-ld";
+import { NatalBanner } from "@/components/site/natal/natal-banner";
 import type { AssistantData } from "@/lib/assistant";
-import { listDeliveryMenu, listHomeHighlights, listStores, listVitrineMenu, withoutWeighed } from "@/lib/catalog";
+import {
+  listDeliveryMenu,
+  listHomeHighlights,
+  listSeasonalMenus,
+  listStores,
+  listVitrineMenu,
+  withoutWeighed,
+} from "@/lib/catalog";
 import { siteUrl } from "@/lib/env";
 import { describeHours } from "@/lib/store-hours";
 import { getOwnDelivery } from "@/lib/delivery/own";
@@ -35,6 +43,13 @@ export default async function HomePage() {
   const deliveryMenus = Object.fromEntries(
     await Promise.all(stores.map(async (store) => [store.slug, await listDeliveryMenu(store.id)] as const)),
   );
+
+  // Stage 18 (AD-033): the season banner, while seasonal products are on sale.
+  const seasonal = await listSeasonalMenus(stores);
+  const natalPhotos = seasonal
+    .flatMap((menu) => menu.categories.flatMap((category) => category.products))
+    .filter((product, i, all) => all.findIndex((p) => p.id === product.id) === i)
+    .map((product) => ({ url: product.imageUrl, alt: product.imageAlt }));
 
   const cakes = showcase.filter((cake) => cake.weightsKg.length > 0 && cake.formats.length > 0);
   // Loja 3 (Jeribá) does not take made-to-order orders.
@@ -73,6 +88,7 @@ export default async function HomePage() {
       ))}
       <Intro />
       <Hero stores={stores} cakesHref={cakes.length > 0 ? "#encomendas" : "/encomendas"} />
+      {seasonal.length > 0 && <NatalBanner photos={natalPhotos} />}
       <Marquee />
       <HomeHighlights highlights={otherHighlights} />
       <CakesShowcase cakes={cakes} />

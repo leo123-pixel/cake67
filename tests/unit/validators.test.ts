@@ -186,8 +186,8 @@ describe("attendant store products (stage 16)", () => {
   const showcaseOnly = { id: STORE, accepts_made_to_order: false };
 
   it("offers made-to-order types only where the store takes orders", () => {
-    expect(allowedProductTypes(true)).toEqual(["vitrine", "delivery", "vitrine_kg", "bolo_kg", "cento", "kit"]);
-    expect(allowedProductTypes(false)).toEqual(["vitrine", "delivery", "vitrine_kg"]);
+    expect(allowedProductTypes(true)).toEqual(["vitrine", "delivery", "natal", "vitrine_kg", "bolo_kg", "cento", "kit"]);
+    expect(allowedProductTypes(false)).toEqual(["vitrine", "delivery", "natal", "vitrine_kg"]);
   });
 
   it("is the attendant's product only when sold only in their store", () => {

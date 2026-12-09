@@ -150,7 +150,10 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
   const madeStores = madeToOrderStores(stores);
   const madeStore =
     madeFulfillment === "entrega" && ownStore ? ownStore : resolveStore(madeStores, cart.madeStoreSlug ?? cart.storeSlug);
-  const readyDelivery = ready?.kind === "delivery";
+  // Stage 18 (AD-033): the natal part leaves as the customer picks.
+  const [readyChoice, setReadyChoice] = useState<"retirada" | "entrega">("entrega");
+  const readyDelivery = ready?.kind === "delivery" || (ready?.kind === "natal" && readyChoice === "entrega");
+  const readyLabel = ready?.kind === "natal" ? "Entrega" : "Delivery";
   const madeDelivery = made !== null && madeFulfillment === "entrega";
 
   const readyQuote = useQuote(ready ? (readyStore?.id ?? null) : null, ready?.lines ?? []);
@@ -362,12 +365,33 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
         <fieldset className="space-y-3 rounded-3xl border border-cocoa/10 bg-white p-5">
           <legend className="sr-only">{PART_TEXT[ready.kind].title}</legend>
           <p className="text-xl text-olive">{PART_TEXT[ready.kind].title}</p>
-          <input type="hidden" name="ready_fulfillment" value={readyFulfillment(ready.kind)} />
+          {ready.kind === "natal" ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["entrega", "retirada"] as const).map((value) => (
+                <label
+                  key={value}
+                  className="flex min-h-11 items-center gap-3 rounded-2xl border border-cocoa/15 bg-white px-4 has-checked:border-olive has-checked:bg-olive/5"
+                >
+                  <input
+                    type="radio"
+                    name="ready_fulfillment"
+                    value={value}
+                    checked={readyChoice === value}
+                    onChange={() => setReadyChoice(value)}
+                    className="accent-olive"
+                  />
+                  {value === "entrega" ? "Receber em casa" : `Retirar na loja (${readyStore.name})`}
+                </label>
+              ))}
+            </div>
+          ) : (
+            <input type="hidden" name="ready_fulfillment" value={readyFulfillment(ready.kind)} />
+          )}
           <p className="rounded-2xl bg-peach-light p-4 text-sm">
             {readyDelivery
               ? readyOnline
-                ? `Delivery da loja ${readyStore.name}, entregue no seu endereço pela Juma Entregas. Pague pelo site e a loja confirma a entrega.`
-                : `Delivery da loja ${readyStore.name}. Separamos seus itens por até ${reservation}; finalize no WhatsApp para a loja confirmar a entrega.`
+                ? `${readyLabel} da loja ${readyStore.name}, entregue no seu endereço pela Juma Entregas. Pague pelo site e a loja confirma a entrega.`
+                : `${readyLabel} da loja ${readyStore.name}. Separamos seus itens por até ${reservation}; finalize no WhatsApp para a loja confirmar a entrega.`
               : readyOnline
                 ? `Retirada na loja ${readyStore.name} (${readyStore.address}). Pague pelo site e a loja confirma a retirada.`
                 : `Retirada na loja ${readyStore.name} (${readyStore.address}). Retire em até ${reservation} depois de finalizar no WhatsApp.`}

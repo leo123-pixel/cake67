@@ -7,23 +7,29 @@ import {
   linePart,
   mixesChannels,
   parseStoredCart,
+  readyKind,
   removeLine,
   setQty,
   withLineStore,
   type Cart,
   type CartLine,
   type CartPreference,
+  type ReadyKind,
 } from "@/lib/cart/cart";
 
 const STORAGE_KEY = "cake67.cart.v1";
 
-// Stage 13/14: delivery and vitrine do not go together (made-to-order goes
-// with either). Asks before swapping the ready-now items.
-function confirmSwap(toDelivery: boolean): boolean {
+// Stage 13/14/18: delivery, vitrine and natal items are separate orders
+// (made-to-order goes with any). Asks before swapping the ready-now items.
+const PART_OF: Record<ReadyKind, string> = {
+  delivery: "do delivery",
+  vitrine: "da vitrine (retirada na loja)",
+  natal: "de Natal",
+};
+
+function confirmSwap(from: ReadyKind, to: ReadyKind): boolean {
   return window.confirm(
-    toDelivery
-      ? "O delivery é separado da vitrine (retirada na loja). Trocar os itens da vitrine por este item do delivery? As encomendas continuam no pedido."
-      : "Seu pedido tem itens do delivery, que é separado da vitrine (retirada na loja). Trocar os itens do delivery por este item da vitrine? As encomendas continuam no pedido.",
+    `Seu pedido tem itens ${PART_OF[from]}, que é um pedido separado dos itens ${PART_OF[to]}. Trocar os itens ${PART_OF[from]} por este item? As encomendas continuam no pedido.`,
   );
 }
 
@@ -74,7 +80,7 @@ export function useCart() {
     add: useCallback((line: Omit<CartLine, "key">, storeSlug?: string): boolean => {
       let base = read();
       if (mixesChannels(base, line)) {
-        if (!confirmSwap(line.channel === "delivery")) return false;
+        if (!confirmSwap(readyKind(base)!, linePart(line) as ReadyKind)) return false;
         base = { ...base, lines: base.lines.filter((l) => linePart(l) === "encomenda") };
       }
       write(addLine(withLineStore(base, line, storeSlug), line));

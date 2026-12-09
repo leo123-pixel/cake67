@@ -27,6 +27,10 @@ const vitrine = z.object({ ...common, type: z.literal("vitrine") });
 // shows in the delivery menu, under any category, and never in the vitrine.
 const delivery = z.object({ ...common, type: z.literal("delivery") });
 
+// Stage 18 (AD-033): "Natal" is also a type in the form only. Saved as a unit
+// product with seasonal on: shown only on /natal, sold by delivery or pickup.
+const natal = z.object({ ...common, type: z.literal("natal") });
+
 // Whole cake sold by weight in the showcase: price is per kg (stage 10).
 const vitrineKg = z.object({ ...common, type: z.literal("vitrine_kg") });
 
@@ -63,7 +67,7 @@ const kit = z.object({
 });
 
 export const productSchema = z
-  .discriminatedUnion("type", [vitrine, delivery, vitrineKg, boloKg, cento, kit], {
+  .discriminatedUnion("type", [vitrine, delivery, natal, vitrineKg, boloKg, cento, kit], {
     error: "Escolha o tipo do produto",
   })
   .superRefine((product, ctx) => {
@@ -77,16 +81,22 @@ export const productSchema = z
 
 export type ProductInput = z.output<typeof productSchema>;
 
-// Type chosen in the form: the product types plus "delivery" (stage 17).
+// Type chosen in the form: the product types plus "delivery" (stage 17) and
+// "natal" (stage 18).
 export type FormProductType = ProductInput["type"];
 
 // The column the form type is saved as.
 export function storedProductType(type: FormProductType): Enums<"product_type"> {
-  return type === "delivery" ? "vitrine" : type;
+  return type === "delivery" || type === "natal" ? "vitrine" : type;
 }
 
 // The form type of a saved product.
-export function formProductType(product: { type: Enums<"product_type">; delivery_only: boolean }): FormProductType {
+export function formProductType(product: {
+  type: Enums<"product_type">;
+  delivery_only: boolean;
+  seasonal: boolean;
+}): FormProductType {
+  if (product.seasonal) return "natal";
   return product.delivery_only ? "delivery" : product.type;
 }
 
@@ -100,6 +110,7 @@ export function toProductRow(input: ProductInput): ProductRow {
     description: input.description,
     type: storedProductType(input.type),
     delivery_only: input.type === "delivery",
+    seasonal: input.type === "natal",
     price_cents: input.price_cents,
     price_pending: input.price_pending,
     active: input.active,
@@ -127,6 +138,7 @@ export function toProductRow(input: ProductInput): ProductRow {
       return { ...row, kit_contents: input.kit_contents, lead_time_hours: input.lead_time_hours };
     case "vitrine":
     case "delivery":
+    case "natal":
     case "vitrine_kg":
       return row;
   }
@@ -140,6 +152,7 @@ export function productCategoryProblem(
   kind: "vitrine" | "encomenda" | "delivery" | null,
 ): string | null {
   if (type === "vitrine_kg" && kind !== "vitrine") return "Bolo inteiro da vitrine precisa de uma categoria de vitrine";
+  if (type === "natal" && kind !== "vitrine") return "Produto de Natal precisa de uma categoria de vitrine (ex. Chocotones)";
   if (kind === "delivery" && type !== "delivery") return "Essa categoria é só do delivery: escolha o tipo Delivery";
   return null;
 }
@@ -148,8 +161,8 @@ export function productCategoryProblem(
 
 type ProductType = FormProductType;
 
-const ALL_TYPES: ProductType[] = ["vitrine", "delivery", "vitrine_kg", "bolo_kg", "cento", "kit"];
-const SHOWCASE_TYPES: ProductType[] = ["vitrine", "delivery", "vitrine_kg"];
+const ALL_TYPES: ProductType[] = ["vitrine", "delivery", "natal", "vitrine_kg", "bolo_kg", "cento", "kit"];
+const SHOWCASE_TYPES: ProductType[] = ["vitrine", "delivery", "natal", "vitrine_kg"];
 
 // Types an attendant may create: made-to-order ones only where the store takes
 // orders in advance (AD-024). Mirrors can_hold_store_product in the database.

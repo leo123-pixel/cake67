@@ -8,23 +8,28 @@ import type { Database } from "@/lib/database.types";
 import { parsePublicEnv, parseServerEnv } from "@/lib/env";
 
 const BUCKET = "produtos";
-const IMAGE_DIR = path.join(process.cwd(), "prototipo", "img");
+// Prototype photos, plus the menu photos added after it (2026-12-09: the
+// Canva vitrine menu, menuvitrine.my.canva.site). Each goes to seed/<file>.
+const IMAGE_DIRS = [path.join(process.cwd(), "prototipo", "img"), path.join(process.cwd(), "supabase", "seed-images")];
 const ADMIN_NAME = "Leonardo";
 
 type AdminClient = SupabaseClient<Database>;
 
 async function uploadSeedImages(supabase: AdminClient) {
-  const files = (await readdir(IMAGE_DIR)).filter((file) => file.endsWith(".webp"));
-
-  for (const file of files) {
-    const body = await readFile(path.join(IMAGE_DIR, file));
-    const { error } = await supabase.storage
-      .from(BUCKET)
-      .upload(`seed/${file}`, body, { contentType: "image/webp", upsert: true });
-    if (error) throw new Error(`Upload failed for ${file}: ${error.message}`);
+  let count = 0;
+  for (const dir of IMAGE_DIRS) {
+    const files = (await readdir(dir)).filter((file) => file.endsWith(".webp"));
+    for (const file of files) {
+      const body = await readFile(path.join(dir, file));
+      const { error } = await supabase.storage
+        .from(BUCKET)
+        .upload(`seed/${file}`, body, { contentType: "image/webp", upsert: true });
+      if (error) throw new Error(`Upload failed for ${file}: ${error.message}`);
+      count += 1;
+    }
   }
 
-  console.log(`Uploaded ${files.length} images to ${BUCKET}/seed/`);
+  console.log(`Uploaded ${count} images to ${BUCKET}/seed/`);
 }
 
 async function findUserIdByEmail(supabase: AdminClient, email: string) {

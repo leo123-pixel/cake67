@@ -134,9 +134,11 @@ export function toMenuPieces(pieces: { id: string; weightG: number }[], pricePer
 }
 
 // Stage 13: the delivery menu is the same shape. Stage 17 (AD-032): it holds
-// the products of type Delivery (delivery_only), under any category; the
-// vitrine holds the other showcase products of vitrine categories. Stage 18
-// (AD-033): seasonal products (/natal) are in neither; they have their own menu.
+// the unit products shown for delivery, under any category; the vitrine holds
+// the showcase products of vitrine categories. Stage 19 (AD-035): a unit
+// product says where it is shown (in_vitrine, in_delivery), so one product
+// may be in both. Stage 18 (AD-033): seasonal products (/natal) are in
+// neither; they have their own menu.
 export type MenuKind = "vitrine" | "delivery" | "natal";
 
 async function loadVitrineCategories(kind: MenuKind) {
@@ -147,8 +149,9 @@ async function loadVitrineCategories(kind: MenuKind) {
       "id, slug, name, products(id, slug, name, description, price_cents, sort, type, store_ids, product_images(path, alt, sort))",
     )
     .in("products.type", kind === "vitrine" ? ["vitrine", "vitrine_kg"] : ["vitrine"])
-    .eq("products.delivery_only", kind === "delivery")
     .eq("products.seasonal", kind === "natal");
+  if (kind === "vitrine") query = query.eq("products.in_vitrine", true);
+  if (kind === "delivery") query = query.eq("products.in_delivery", true);
   if (kind === "vitrine") query = query.eq("kind", "vitrine");
   const { data, error } = await query.order("sort").order("sort", { referencedTable: "products" });
 
@@ -194,7 +197,7 @@ export async function listVitrineMenu(storeId: string, kind: MenuKind = "vitrine
     .filter((category) => category.products.length > 0);
 }
 
-// Stage 13 (AD-022): products sold only for delivery, with the store's stock.
+// Stage 13 (AD-022): products sold for delivery, with the store's stock.
 export function listDeliveryMenu(storeId: string): Promise<MenuCategory[]> {
   return listVitrineMenu(storeId, "delivery");
 }

@@ -198,7 +198,11 @@ export type Database = {
           price_pending: boolean;
           active: boolean;
           featured: boolean;
+          // Kept in step by a trigger (stage 19): in_delivery and not in_vitrine.
           delivery_only: boolean;
+          // Stage 19 (AD-035): where a unit product is shown.
+          in_vitrine: boolean;
+          in_delivery: boolean;
           seasonal: boolean;
           sort: number;
           min_qty: number | null;
@@ -221,6 +225,8 @@ export type Database = {
           active?: boolean;
           featured?: boolean;
           delivery_only?: boolean;
+          in_vitrine?: boolean;
+          in_delivery?: boolean;
           seasonal?: boolean;
           sort?: number;
           min_qty?: number | null;

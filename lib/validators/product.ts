@@ -20,12 +20,10 @@ const common = {
   store_ids: z.array(z.uuid()).default([]),
 };
 
-const vitrine = z.object({ ...common, type: z.literal("vitrine") });
-
-// Stage 17 (AD-032): "Delivery" is a type in the form only. It is saved as a
-// unit product (type vitrine, stock per store) with delivery_only on, so it
-// shows in the delivery menu, under any category, and never in the vitrine.
-const delivery = z.object({ ...common, type: z.literal("delivery") });
+// Unit product, stock per store. Stage 19 (AD-035): it is shown in the
+// vitrine (pickup), in the delivery menu (delivery, under any category) or in
+// both, with one stock per store. Stage 17 made "Delivery" a separate type.
+const vitrine = z.object({ ...common, type: z.literal("vitrine"), in_vitrine: checkbox, in_delivery: checkbox });
 
 // Stage 18 (AD-033): "Natal" is also a type in the form only. Saved as a unit
 // product with seasonal on: shown only on /natal, sold by delivery or pickup.
@@ -67,10 +65,13 @@ const kit = z.object({
 });
 
 export const productSchema = z
-  .discriminatedUnion("type", [vitrine, delivery, natal, vitrineKg, boloKg, cento, kit], {
+  .discriminatedUnion("type", [vitrine, natal, vitrineKg, boloKg, cento, kit], {
     error: "Escolha o tipo do produto",
   })
   .superRefine((product, ctx) => {
+    if (product.type === "vitrine" && !product.in_vitrine && !product.in_delivery) {
+      ctx.addIssue({ code: "custom", path: ["in_vitrine"], message: "Marque Vitrine, Delivery ou os dois" });
+    }
     const cents = parseBRL(product.price);
     if (product.price_pending && product.price === "") return;
     if (cents === null) {
@@ -81,23 +82,35 @@ export const productSchema = z
 
 export type ProductInput = z.output<typeof productSchema>;
 
-// Type chosen in the form: the product types plus "delivery" (stage 17) and
-// "natal" (stage 18).
+// Type chosen in the form: the product types plus "natal" (stage 18).
 export type FormProductType = ProductInput["type"];
 
 // The column the form type is saved as.
 export function storedProductType(type: FormProductType): Enums<"product_type"> {
-  return type === "delivery" || type === "natal" ? "vitrine" : type;
+  return type === "natal" ? "vitrine" : type;
 }
 
 // The form type of a saved product.
-export function formProductType(product: {
-  type: Enums<"product_type">;
-  delivery_only: boolean;
-  seasonal: boolean;
-}): FormProductType {
-  if (product.seasonal) return "natal";
-  return product.delivery_only ? "delivery" : product.type;
+export function formProductType(product: { type: Enums<"product_type">; seasonal: boolean }): FormProductType {
+  return product.seasonal ? "natal" : product.type;
+}
+
+// Where a unit product is shown (stage 19). Other types: the vitrine flag is
+// not read and the delivery flag is off.
+export function productPlaces(input: ProductInput): { in_vitrine: boolean; in_delivery: boolean } {
+  return input.type === "vitrine"
+    ? { in_vitrine: input.in_vitrine, in_delivery: input.in_delivery }
+    : { in_vitrine: true, in_delivery: false };
+}
+
+// Short label of a saved product for lists in the panel.
+export function productKindLabel(
+  product: { type: Enums<"product_type">; seasonal: boolean; in_vitrine: boolean; in_delivery: boolean },
+  typeLabels: Record<Enums<"product_type">, string>,
+): string {
+  if (product.seasonal) return "Natal";
+  if (product.type === "vitrine" && product.in_delivery) return product.in_vitrine ? "Vitrine e Delivery" : "Delivery";
+  return typeLabels[product.type];
 }
 
 type ProductRow = Omit<TablesInsert<"products">, "slug">;
@@ -109,7 +122,8 @@ export function toProductRow(input: ProductInput): ProductRow {
     category_id: input.category_id,
     description: input.description,
     type: storedProductType(input.type),
-    delivery_only: input.type === "delivery",
+    // delivery_only follows these in the database (trigger, stage 19).
+    ...productPlaces(input),
     seasonal: input.type === "natal",
     price_cents: input.price_cents,
     price_pending: input.price_pending,
@@ -137,23 +151,29 @@ export function toProductRow(input: ProductInput): ProductRow {
     case "kit":
       return { ...row, kit_contents: input.kit_contents, lead_time_hours: input.lead_time_hours };
     case "vitrine":
-    case "delivery":
     case "natal":
     case "vitrine_kg":
       return row;
   }
 }
 
-// Category kinds each product type may live in. Stage 17 (AD-032): a
-// delivery product goes in any category; the old categories of kind
-// "delivery" (stage 13) take only delivery products until they are emptied.
+// Category kinds each product may live in. Stage 17 (AD-032): a delivery
+// product goes in any category; the old categories of kind "delivery"
+// (stage 13) take only products shown only in the delivery menu until they
+// are emptied (stage 19: the vitrine never lists those categories).
 export function productCategoryProblem(
-  type: FormProductType,
+  input: ProductInput,
   kind: "vitrine" | "encomenda" | "delivery" | null,
 ): string | null {
+  const { type } = input;
   if (type === "vitrine_kg" && kind !== "vitrine") return "Bolo inteiro da vitrine precisa de uma categoria de vitrine";
   if (type === "natal" && kind !== "vitrine") return "Produto de Natal precisa de uma categoria de vitrine (ex. Chocotones)";
-  if (kind === "delivery" && type !== "delivery") return "Essa categoria é só do delivery: escolha o tipo Delivery";
+  if (kind === "delivery") {
+    const places = productPlaces(input);
+    if (type !== "vitrine" || !places.in_delivery || places.in_vitrine) {
+      return "Essa categoria antiga é só do Delivery: marque só Delivery ou escolha outra categoria";
+    }
+  }
   return null;
 }
 
@@ -161,8 +181,8 @@ export function productCategoryProblem(
 
 type ProductType = FormProductType;
 
-const ALL_TYPES: ProductType[] = ["vitrine", "delivery", "natal", "vitrine_kg", "bolo_kg", "cento", "kit"];
-const SHOWCASE_TYPES: ProductType[] = ["vitrine", "delivery", "natal", "vitrine_kg"];
+const ALL_TYPES: ProductType[] = ["vitrine", "natal", "vitrine_kg", "bolo_kg", "cento", "kit"];
+const SHOWCASE_TYPES: ProductType[] = ["vitrine", "natal", "vitrine_kg"];
 
 // Types an attendant may create: made-to-order ones only where the store takes
 // orders in advance (AD-024). Mirrors can_hold_store_product in the database.

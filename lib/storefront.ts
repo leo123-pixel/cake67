@@ -175,8 +175,10 @@ export type ProductPage = {
   description: string;
   type: "vitrine" | "vitrine_kg" | "bolo_kg" | "cento" | "kit";
   priceCents: number;
-  // Stage 13: product of the delivery menu (sold only for delivery).
+  // Stage 13: product of the delivery menu only (sold only for delivery).
   delivery: boolean;
+  // Stage 19 (AD-035): also in the delivery menu; this page adds it for pickup.
+  alsoDelivery: boolean;
   // Stage 18 (AD-033): product of the season page (delivery or pickup).
   seasonal: boolean;
   images: { url: string; alt: string }[];
@@ -188,7 +190,7 @@ export async function getProductPage(slug: string): Promise<ProductPage | null> 
   const supabase = await createPublicClient();
   const { data: product, error } = await supabase
     .from("products")
-    .select("id, slug, name, description, type, price_cents, store_ids, product_images(path, alt, sort), delivery_only, seasonal")
+    .select("id, slug, name, description, type, price_cents, store_ids, product_images(path, alt, sort), in_vitrine, in_delivery, seasonal")
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(`Could not load product: ${error.message}`);
@@ -221,7 +223,8 @@ export async function getProductPage(slug: string): Promise<ProductPage | null> 
     description: product.description,
     type: product.type,
     priceCents: product.price_cents,
-    delivery: product.delivery_only,
+    delivery: product.type === "vitrine" && product.in_delivery && !product.in_vitrine,
+    alsoDelivery: product.type === "vitrine" && product.in_delivery && product.in_vitrine && !product.seasonal,
     seasonal: product.seasonal,
     images: [...product.product_images]
       .sort((a, b) => a.sort - b.sort)

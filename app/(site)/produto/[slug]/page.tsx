@@ -51,6 +51,14 @@ export default async function ProductPage({ params }: Props) {
           {product.delivery && (
             <p className="text-sm tracking-[0.12em] text-cocoa-soft uppercase">Delivery · entrega em Campo Grande</p>
           )}
+          {product.alsoDelivery && (
+            <p className="text-sm tracking-[0.12em] text-cocoa-soft uppercase">
+              Retire na loja ou peça pelo{" "}
+              <Link href="/#delivery" className="underline">
+                Delivery
+              </Link>
+            </p>
+          )}
           {product.seasonal && (
             <p className="text-sm tracking-[0.12em] text-cocoa-soft uppercase">
               <Link href="/natal" className="underline">

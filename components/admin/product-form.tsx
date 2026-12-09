@@ -14,11 +14,10 @@ import { allowedProductTypes, formProductType, type FormProductType } from "@/li
 
 type ProductType = FormProductType;
 
-// Option order in the Tipo list. "Delivery" is a unit product sold only in
-// the delivery menu (stage 17, AD-032).
+// Option order in the Tipo list. A unit product is shown in the vitrine, in
+// the delivery menu or in both (stage 19, AD-035).
 const TYPE_LABELS: Record<ProductType, string> = {
-  vitrine: "Unitário (vitrine)",
-  delivery: "Delivery",
+  vitrine: "Unitário (vitrine e/ou delivery)",
   natal: "Natal (retirada ou entrega)",
   vitrine_kg: "Bolo inteiro (vitrine, por peso)",
   bolo_kg: "Bolo por kg (encomenda)",
@@ -27,8 +26,7 @@ const TYPE_LABELS: Record<ProductType, string> = {
 };
 
 const TYPE_HINTS: Partial<Record<ProductType, string>> = {
-  vitrine: "Aparece na vitrine da loja, só para retirada.",
-  delivery: "Aparece só no Delivery, na aba da categoria escolhida.",
+  vitrine: "Pronta entrega com estoque por loja. Escolha abaixo onde aparece.",
   natal: "Aparece só na página de Natal, com estoque por loja. O cliente escolhe receber em casa ou retirar na loja.",
 };
 
@@ -40,7 +38,6 @@ const KIND_GROUPS = [
 
 const PRICE_LABELS: Record<ProductType, string> = {
   vitrine: "Preço unitário",
-  delivery: "Preço unitário",
   natal: "Preço unitário",
   vitrine_kg: "Preço por kg",
   bolo_kg: "Preço por kg",
@@ -152,6 +149,33 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
             </select>
           </Field>
         </div>
+        {type === "vitrine" && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Onde aparece</p>
+            <div className="flex flex-wrap gap-2">
+              <label className="flex min-h-11 items-center gap-2 rounded-full border border-cocoa/15 bg-white px-3 text-sm has-checked:border-olive has-checked:bg-olive/10">
+                <input
+                  type="checkbox"
+                  name="in_vitrine"
+                  defaultChecked={checked("in_vitrine", product?.in_vitrine ?? true)}
+                  className="accent-olive"
+                />
+                Vitrine <span className="text-cocoa-soft">· retirada na loja</span>
+              </label>
+              <label className="flex min-h-11 items-center gap-2 rounded-full border border-cocoa/15 bg-white px-3 text-sm has-checked:border-olive has-checked:bg-olive/10">
+                <input
+                  type="checkbox"
+                  name="in_delivery"
+                  defaultChecked={checked("in_delivery", product?.in_delivery ?? false)}
+                  className="accent-olive"
+                />
+                Delivery <span className="text-cocoa-soft">· entrega, na aba da categoria</span>
+              </label>
+            </div>
+            <p className="text-sm text-cocoa-soft">Nos dois, o estoque da loja é um só.</p>
+            {errors.in_vitrine && <p className="text-sm text-raspberry">{errors.in_vitrine[0]}</p>}
+          </div>
+        )}
         <Field label="Descrição" name="description" errors={errors.description}>
           <textarea
             id="description"
@@ -254,7 +278,7 @@ export function ProductForm({ product, addonIds = [], options, fixedStore }: Pro
         </fieldset>
       )}
 
-      {type !== "vitrine" && type !== "delivery" && type !== "natal" && type !== "vitrine_kg" && (
+      {type !== "vitrine" && type !== "natal" && type !== "vitrine_kg" && (
         <Field label="Antecedência mínima (horas)" name="lead_time_hours" errors={errors.lead_time_hours}>
           <input id="lead_time_hours" name="lead_time_hours" type="number" min={0} step={1} defaultValue={leadTime} className="field-input sm:max-w-40" />
         </Field>

@@ -15,7 +15,7 @@ import {
   type Cart,
 } from "@/lib/cart/cart";
 import { categorySchema } from "@/lib/validators/catalog";
-import { productCategoryProblem } from "@/lib/validators/product";
+import { productCategoryProblem, productSchema } from "@/lib/validators/product";
 
 const A = "0b7c8a5e-8f7a-4c1e-9c55-2f4d2b1a9e01";
 const B = "1c8d9b6f-9a8b-4d2f-8d66-3a5e3c2b0f12";
@@ -91,13 +91,17 @@ describe("delivery categories in the panel", () => {
     expect(categorySchema.safeParse({ name: "Delivery doces", kind: "delivery" }).success).toBe(true);
   });
 
-  it("takes only Delivery products in an old delivery category (stage 17)", () => {
-    expect(productCategoryProblem("delivery", "delivery")).toBeNull();
-    expect(productCategoryProblem("vitrine", "delivery")).not.toBeNull();
-    expect(productCategoryProblem("vitrine_kg", "delivery")).not.toBeNull();
-    expect(productCategoryProblem("bolo_kg", "delivery")).not.toBeNull();
-    expect(productCategoryProblem("kit", "delivery")).not.toBeNull();
-    expect(productCategoryProblem("vitrine_kg", "vitrine")).toBeNull();
-    expect(productCategoryProblem("vitrine", "vitrine")).toBeNull();
+  it("takes only delivery-only products in an old delivery category (stages 17 and 19)", () => {
+    const base = { name: "Item", category_id: A, price: "10,00" };
+    const product = (fields: Record<string, unknown>) => productSchema.parse({ ...base, ...fields });
+    const cake = { type: "bolo_kg", weights_kg: ["1"], formats: "Redondo", lead_time_hours: "36" };
+    const kit = { type: "kit", kit_contents: "Doces", lead_time_hours: "36" };
+    expect(productCategoryProblem(product({ type: "vitrine", in_delivery: "on" }), "delivery")).toBeNull();
+    expect(productCategoryProblem(product({ type: "vitrine", in_vitrine: "on" }), "delivery")).not.toBeNull();
+    expect(productCategoryProblem(product({ type: "vitrine_kg" }), "delivery")).not.toBeNull();
+    expect(productCategoryProblem(product(cake), "delivery")).not.toBeNull();
+    expect(productCategoryProblem(product(kit), "delivery")).not.toBeNull();
+    expect(productCategoryProblem(product({ type: "vitrine_kg" }), "vitrine")).toBeNull();
+    expect(productCategoryProblem(product({ type: "vitrine", in_vitrine: "on" }), "vitrine")).toBeNull();
   });
 });

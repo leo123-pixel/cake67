@@ -63,20 +63,21 @@ describe("Natal product type in the panel", () => {
 
   it("saves as a seasonal unit product", () => {
     const row = toProductRow(productSchema.parse({ ...base, type: "natal" }));
-    expect(row).toMatchObject({ type: "vitrine", seasonal: true, delivery_only: false, price_cents: 14790 });
+    expect(row).toMatchObject({ type: "vitrine", seasonal: true, in_delivery: false, price_cents: 14790 });
     expect(storedProductType("natal")).toBe("vitrine");
-    expect(toProductRow(productSchema.parse({ ...base, type: "vitrine" })).seasonal).toBe(false);
-    expect(toProductRow(productSchema.parse({ ...base, type: "delivery" })).seasonal).toBe(false);
+    expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", in_vitrine: "on" })).seasonal).toBe(false);
+    expect(toProductRow(productSchema.parse({ ...base, type: "vitrine", in_delivery: "on" })).seasonal).toBe(false);
   });
 
   it("turns the saved columns back into the form type", () => {
-    expect(formProductType({ type: "vitrine", delivery_only: false, seasonal: true })).toBe("natal");
-    expect(formProductType({ type: "vitrine", delivery_only: false, seasonal: false })).toBe("vitrine");
+    expect(formProductType({ type: "vitrine", seasonal: true })).toBe("natal");
+    expect(formProductType({ type: "vitrine", seasonal: false })).toBe("vitrine");
   });
 
   it("needs a vitrine category and is open to the attendants of every store", () => {
-    expect(productCategoryProblem("natal", "vitrine")).toBeNull();
-    expect(productCategoryProblem("natal", "encomenda")).toMatch(/categoria de vitrine/);
+    const natal = productSchema.parse({ ...base, type: "natal" });
+    expect(productCategoryProblem(natal, "vitrine")).toBeNull();
+    expect(productCategoryProblem(natal, "encomenda")).toMatch(/categoria de vitrine/);
     expect(allowedProductTypes(false)).toContain("natal");
   });
 });

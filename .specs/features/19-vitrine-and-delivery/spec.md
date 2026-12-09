@@ -1,7 +1,7 @@
 # 19 · Produto na vitrine e no Delivery — Spec
 
 **Decisão**: AD-035 (pedido do Leonardo, 2026-12-09)
-**Status**: Código pronto; falta ensaio da migration no projeto, migration, PR e deploy
+**Status**: Migration aplicada no projeto; falta PR e deploy
 
 ## Problema
 

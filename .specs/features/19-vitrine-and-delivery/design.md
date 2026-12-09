@@ -1,6 +1,6 @@
 # 19 · Produto na vitrine e no Delivery — Design
 
-## Banco (`20261209153000_vitrine_and_delivery.sql`, só acrescenta)
+## Banco (`20261209162547_vitrine_and_delivery.sql`, só acrescenta)
 
 - `products.in_vitrine boolean default true` e `products.in_delivery boolean default false`. Preenchidos a partir de `delivery_only` (só Delivery = `false/true`; o resto `true/false`).
 - `delivery_only` continua, calculado por gatilho (`sync_product_channels`): `in_delivery and not in_vitrine`. Uma escrita que muda só `delivery_only` (o painel antes do deploy) acerta as duas colunas, como a etapa 17 entendia. Assim o site no ar segue igual entre a migration e o deploy.

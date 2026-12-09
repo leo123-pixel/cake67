@@ -47,7 +47,7 @@ export default async function ProductPage({ params }: Props) {
         <div className="space-y-3">
           <div className="grid aspect-square place-items-center rounded-3xl bg-olive p-6">
             {cover ? (
-              <Image src={cover.url} alt={cover.alt} width={520} height={520} priority className="max-h-full w-auto object-contain" />
+              <Image src={cover.url} alt={cover.alt} width={520} height={520} priority className="aspect-square w-full object-contain" />
             ) : (
               <span className="text-linen/70">Sem foto</span>
             )}

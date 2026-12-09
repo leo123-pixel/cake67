@@ -239,7 +239,10 @@
 }
 @media (max-width: 560px) {
   .nt-card { grid-template-columns: 1fr; }
-  .nt-photo { min-height: 0; aspect-ratio: 4 / 3; }
+  /* Height from padding, not aspect-ratio: in a stretched grid row Safari
+     ignored the ratio and the photo frame collapsed to 0 on the iPhone.
+     Square, so the standing photos are not cut too much. */
+  .nt-photo { min-height: 0; height: 0; padding-top: 100%; align-self: start; }
   .nt-body { padding: 4px 6px 6px; }
   .nt-info-grid { grid-template-columns: 1fr; }
   .nt-sprig { left: -12px; }

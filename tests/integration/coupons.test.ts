@@ -29,14 +29,12 @@ let adminId = "";
 const ids = { store: "", category: "", cake: "" };
 const couponIds: string[] = [];
 const quotes: string[] = [];
-const phones: string[] = [];
 let deliveryProduct: Awaited<ReturnType<typeof createDeliveryProduct>> | null = null;
 
 const address = { delivery_street: `Rua QA ${run}`, delivery_number: "21", delivery_district: "Centro" };
 
 function phone(n: number) {
   const digits = `6792${run.replace(/\D/g, "").padEnd(3, "3").slice(0, 3)}${String(n).padStart(4, "0")}`;
-  phones.push(`55${digits}`);
   return digits;
 }
 
@@ -94,8 +92,11 @@ function checkout(n: number, code: string, parts: Json[]) {
   });
 }
 
-async function ordersOf(n: number) {
-  const { data } = await service!.from("orders").select("*").eq("customer_whatsapp", `55${phone(n)}`).order("code");
+// By the codes create_checkout returned: the test phones share a small number
+// space with other files, so a phone may also match another file's order.
+async function ordersOf(result: Awaited<ReturnType<typeof checkout>>) {
+  const codes = ((result.data as { orders?: { code: string }[] } | null)?.orders ?? []).map((order) => order.code);
+  const { data } = await service!.from("orders").select("*").in("code", codes).order("code");
   return data ?? [];
 }
 
@@ -141,7 +142,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!configured) return;
-  if (phones.length) await service!.from("orders").delete().in("customer_whatsapp", [...new Set(phones)]);
+  // Every order this file places carries one of its coupons.
+  if (couponIds.length) await service!.from("orders").delete().in("coupon_id", couponIds);
   if (couponIds.length) await service!.from("coupons").delete().in("id", couponIds);
   if (quotes.length) await service!.from("delivery_quotes").delete().in("id", quotes);
   await deliveryProduct?.remove();
@@ -167,9 +169,9 @@ describe.skipIf(!configured)("discount coupons (stage 21)", () => {
 
   it("discounts the products and never the delivery fee", async () => {
     const code = await coupon("C", { kind: "percentual", value: 100, channels: ["delivery"] });
-    const { error } = await checkout(1, code, [deliveryPart(await quote(1500), 2)]);
-    expect(error).toBeNull();
-    const [order] = await ordersOf(1);
+    const result = await checkout(1, code, [deliveryPart(await quote(1500), 2)]);
+    expect(result.error).toBeNull();
+    const [order] = await ordersOf(result);
     expect(order).toMatchObject({
       subtotal_cents: 3000,
       discount_cents: 3000,
@@ -181,9 +183,9 @@ describe.skipIf(!configured)("discount coupons (stage 21)", () => {
 
   it("spreads a fixed value over a split checkout as one use, then refuses the next", async () => {
     const code = await coupon("F", { kind: "valor", value: 5000, channels: ["delivery", "encomenda"], max_uses: 1 });
-    const { error } = await checkout(2, code, [deliveryPart(await quote(1500), 1), cakePart()]);
-    expect(error).toBeNull();
-    const rows = await ordersOf(2);
+    const result = await checkout(2, code, [deliveryPart(await quote(1500), 1), cakePart()]);
+    expect(result.error).toBeNull();
+    const rows = await ordersOf(result);
     expect(rows).toHaveLength(2);
     const ready = rows.find((row) => !row.has_made_to_order)!;
     const made = rows.find((row) => row.has_made_to_order)!;
@@ -193,6 +195,7 @@ describe.skipIf(!configured)("discount coupons (stage 21)", () => {
 
     const second = await checkout(3, code, [deliveryPart(await quote(1500), 1)]);
     expect(second.error).toMatchObject({ code: "CK020", details: "esgotado", hint: "coupon" });
-    expect(await ordersOf(3)).toHaveLength(0);
+    const { count } = await service!.from("orders").select("id", { count: "exact", head: true }).eq("coupon_code", code);
+    expect(count).toBe(2);
   });
 });

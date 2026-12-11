@@ -147,6 +147,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
           : status.text;
   // A new order goes to the sector that handles it; afterwards, questions go to the SAC.
   const isNew = order.status === "novo";
+  const discount = order.discount_cents ?? 0;
   const link = isNew
     ? whatsappLink(
         order.store.whatsapp,
@@ -243,6 +244,18 @@ export default async function OrderPage({ params, searchParams }: Props) {
             <span>Subtotal</span>
             <span className="tabular-nums">{formatBRL(order.subtotal_cents)}</span>
           </p>
+          {discount > 0 && (
+            <p className="flex justify-between text-sm text-olive">
+              <span>Cupom {order.coupon_code}</span>
+              <span className="tabular-nums">-{formatBRL(discount)}</span>
+            </p>
+          )}
+          {discount > 0 && order.fulfillment === "retirada" && (
+            <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">
+              <span>Total</span>
+              <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
+            </p>
+          )}
           {order.fulfillment === "entrega" &&
             (order.delivery_fee_cents === null ? (
               <p className="text-sm text-cocoa-soft">Taxa de entrega combinada no WhatsApp.</p>

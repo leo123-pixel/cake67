@@ -368,7 +368,7 @@ export type Database = {
           delivery_reference: string | null;
           delivery_fee_cents: number | null;
           delivery_quote_id: string | null;
-          // Generated: subtotal_cents + coalesce(delivery_fee_cents, 0).
+          // Generated: subtotal_cents - discount_cents + coalesce(delivery_fee_cents, 0).
           total_cents: number;
           // stage 12: InfinitePay (written only by the server, through functions)
           payment_status: Database["public"]["Enums"]["online_payment_status"] | null;
@@ -390,6 +390,11 @@ export type Database = {
           own_delivery: boolean;
           // Stage 20 (AD-036): made-to-order part made only of Natal preorders.
           seasonal_preorder: boolean;
+          // Stage 21 (AD-037): coupon applied by create_checkout. The discount
+          // is over the products only, never over the delivery fee.
+          coupon_id: string | null;
+          coupon_code: string | null;
+          discount_cents: number;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -437,6 +442,9 @@ export type Database = {
           delivery_km?: number | null;
           own_delivery?: boolean;
           seasonal_preorder?: boolean;
+          coupon_id?: string | null;
+          coupon_code?: string | null;
+          discount_cents?: number;
         } & Partial<Timestamps>;
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [
@@ -642,6 +650,37 @@ export type Database = {
           },
         ];
       };
+      // Stage 21 (AD-037): discount coupons, managed by the admin.
+      coupons: {
+        Row: {
+          id: string;
+          code: string;
+          kind: Database["public"]["Enums"]["coupon_kind"];
+          value: number;
+          channels: string[];
+          starts_at: string | null;
+          ends_at: string | null;
+          max_uses: number | null;
+          once_per_customer: boolean;
+          min_subtotal_cents: number | null;
+          active: boolean;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          code: string;
+          kind: Database["public"]["Enums"]["coupon_kind"];
+          value: number;
+          channels: string[];
+          starts_at?: string | null;
+          ends_at?: string | null;
+          max_uses?: number | null;
+          once_per_customer?: boolean;
+          min_subtotal_cents?: number | null;
+          active?: boolean;
+        } & Partial<Timestamps>;
+        Update: Partial<Database["public"]["Tables"]["coupons"]["Insert"]>;
+        Relationships: [];
+      };
       highlights: {
         Row: {
           id: string;
@@ -796,6 +835,8 @@ export type Database = {
       quote_order: { Args: { p_store_id: string; p_items: Json }; Returns: Json };
       create_order: { Args: { p_store_id: string; p_customer: Json; p_items: Json }; Returns: Json };
       create_checkout: { Args: { p_customer: Json; p_parts: Json }; Returns: Json };
+      // Stage 21 (AD-037): checkout preview of a coupon.
+      quote_coupon: { Args: { p_code: string; p_parts: Json }; Returns: Json };
       own_delivery_fee: { Args: { p_km: number }; Returns: number | null };
       get_order_public: { Args: { p_code: string; p_token: string }; Returns: Json };
       get_order_delivery: { Args: { p_code: string; p_token: string }; Returns: Json };
@@ -869,6 +910,7 @@ export type Database = {
       highlight_slot: "bolo_do_mes" | "combo_semana" | "banner";
       delivery_quote_status: "ok" | "falhou";
       online_payment_status: "aguardando_pagamento" | "pago" | "expirado" | "cancelado" | "conferir";
+      coupon_kind: "percentual" | "valor";
       courier_call_state:
         | "abrindo"
         | "incerta"

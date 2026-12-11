@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { readMarketingConsent } from "@/lib/marketing-consent";
 import { lookupCep, placeCheckout, type PlacedOrder, type Quote } from "@/app/(site)/actions";
 import { madeToOrderStores, readyFulfillment, splitCart, toOrderItems, type CartLine } from "@/lib/cart/cart";
+import { formatCouponValue, normalizeCouponCode } from "@/lib/coupons";
 import { formatWeekdayDate } from "@/lib/datetime";
 import { formatBRL } from "@/lib/money";
 import { buildSlots } from "@/lib/schedule";
@@ -13,6 +14,7 @@ import type { CheckoutStore } from "@/lib/storefront";
 import type { FieldErrors } from "@/lib/validators/common";
 import { PART_TEXT, resolveStore } from "./cart-view";
 import { useCart } from "./use-cart";
+import { useCoupon, type CouponParts } from "./use-coupon";
 import { useDeliveryFee, type DeliveryAddressFields, type DeliveryFeeState } from "./use-delivery-fee";
 import { useQuote } from "./use-quote";
 
@@ -89,9 +91,12 @@ type PartSummaryProps = {
   store: CheckoutStore;
   delivery: boolean;
   fee: DeliveryFeeState;
+  // Stage 21 (AD-037): coupon discount of this part, over the products only.
+  discountCents: number;
+  couponCode: string | null;
 };
 
-function PartSummary({ title, lines, quote, store, delivery, fee }: PartSummaryProps) {
+function PartSummary({ title, lines, quote, store, delivery, fee, discountCents, couponCode }: PartSummaryProps) {
   const feeCents = delivery && fee.status === "ok" ? fee.feeCents : 0;
   return (
     <div className="space-y-2">
@@ -109,6 +114,12 @@ function PartSummary({ title, lines, quote, store, delivery, fee }: PartSummaryP
           </li>
         ))}
       </ul>
+      {discountCents > 0 && (
+        <p className="flex justify-between text-sm text-olive">
+          <span>Cupom {couponCode}</span>
+          <span className="tabular-nums">-{formatBRL(discountCents)}</span>
+        </p>
+      )}
       {delivery && (
         <p className="flex justify-between text-sm">
           <span>Entrega</span>
@@ -120,7 +131,7 @@ function PartSummary({ title, lines, quote, store, delivery, fee }: PartSummaryP
       <p className="flex justify-between text-sm font-medium">
         <span>{store.name}</span>
         <span className="tabular-nums">
-          {quote ? formatBRL(quote.subtotal_cents + feeCents) : "…"}
+          {quote ? formatBRL(quote.subtotal_cents - discountCents + feeCents) : "…"}
           {delivery && fee.status === "a_combinar" && <span className="font-normal"> + entrega</span>}
         </span>
       </p>
@@ -183,6 +194,21 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
   const [readyFee, overrideReadyFee] = useDeliveryFee(readyStore?.id ?? null, readyDelivery, address, "juma");
   const [madeFee, overrideMadeFee] = useDeliveryFee(madeStore?.id ?? null, madeDelivery, address, madeNatal ? "juma" : "propria");
 
+  // Stage 21 (AD-037): the coupon is checked by the database for the parts as
+  // they leave (a product in the vitrine and in the Delivery follows how its
+  // part leaves), and again when the orders are placed.
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState("");
+  const couponParts: CouponParts = {
+    ...(ready && readyStore
+      ? { ready: { storeId: readyStore.id, items: toOrderItems(ready.lines), fulfillment: readyDelivery ? "entrega" : "retirada" } }
+      : {}),
+    ...(made && madeStore ? { made: { storeId: madeStore.id, items: toOrderItems(made), fulfillment: madeFulfillment } } : {}),
+  };
+  const coupon = useCoupon(couponCode, couponParts);
+  const readyDiscount = coupon.status === "ok" ? (coupon.quote.discounts.ready ?? 0) : 0;
+  const madeDiscount = coupon.status === "ok" ? (coupon.quote.discounts.made ?? 0) : 0;
+
   if (cart.lines.length === 0) {
     return (
       <div className="space-y-4 rounded-3xl border border-cocoa/10 bg-white p-8">
@@ -215,13 +241,37 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
 
   // Stage 12/14: each part pays on the site when its store has an account and
   // the delivery fee (if any) is calculated. Otherwise it goes to WhatsApp.
-  const readyOnline = ready !== null && readyStore.onlinePayment && (!readyDelivery || readyFee.status === "ok");
-  const madeOnline = made !== null && madeStore.onlinePayment && (!madeDelivery || madeFee.status === "ok");
+  const readyTotal = ready
+    ? (readyQuote.quote?.subtotal_cents ?? 0) - readyDiscount + (readyDelivery && readyFee.status === "ok" ? readyFee.feeCents : 0)
+    : 0;
+  const madeTotal = made
+    ? (madeQuote.quote?.subtotal_cents ?? 0) - madeDiscount + (madeDelivery && madeFee.status === "ok" ? madeFee.feeCents : 0)
+    : 0;
+  // A part under R$ 1,00 (a coupon over all the products, pickup) cannot be
+  // paid online (the database refuses it); it goes to WhatsApp.
+  const readyOnline =
+    ready !== null &&
+    readyStore.onlinePayment &&
+    (!readyDelivery || readyFee.status === "ok") &&
+    (!readyQuote.quote || readyTotal >= 100);
+  const madeOnline =
+    made !== null && madeStore.onlinePayment && (!madeDelivery || madeFee.status === "ok") && (!madeQuote.quote || madeTotal >= 100);
   const payOnline = readyOnline || madeOnline;
   const samePayment = ready !== null && made !== null && readyOnline && madeOnline && readyStore.id === madeStore.id;
-  const total =
-    (ready ? (readyQuote.quote?.subtotal_cents ?? 0) + (readyDelivery && readyFee.status === "ok" ? readyFee.feeCents : 0) : 0) +
-    (made ? (madeQuote.quote?.subtotal_cents ?? 0) + (madeDelivery && madeFee.status === "ok" ? madeFee.feeCents : 0) : 0);
+  const total = readyTotal + madeTotal;
+  const couponPending = coupon.status === "loading";
+
+  function applyCoupon() {
+    const code = normalizeCouponCode(couponInput);
+    if (!code) return;
+    setCouponCode(code);
+    setCouponInput("");
+  }
+
+  function removeCoupon() {
+    setCouponInput(couponCode ?? "");
+    setCouponCode(null);
+  }
 
   async function findCep(value: string) {
     const digits = value.replace(/\D/g, "");
@@ -270,6 +320,12 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
         setErrors(result.fieldErrors ?? {});
         if (result.fees?.ready) overrideReadyFee(result.fees.ready);
         if (result.fees?.made) overrideMadeFee(result.fees.made);
+        // The coupon stopped applying (limit reached, expired…): drop it so
+        // the total shown is the one that will be sent.
+        if (result.coupon) {
+          setCouponCode(null);
+          setMessage(`${result.message} O pedido não foi enviado: confira o total e envie de novo.`);
+        }
         setNeedsCart(Boolean(result.soldOut?.length || result.unavailable?.length));
       } catch {
         setMessage("Não foi possível enviar agora. Seu carrinho continua salvo.");
@@ -310,6 +366,8 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
             store={readyStore}
             delivery={readyDelivery}
             fee={readyFee}
+            discountCents={readyDiscount}
+            couponCode={couponCode}
           />
         )}
         {made && (
@@ -320,8 +378,58 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
             store={madeStore}
             delivery={madeDelivery}
             fee={madeFee}
+            discountCents={madeDiscount}
+            couponCode={couponCode}
           />
         )}
+        <div className="space-y-2 border-t border-cocoa/10 pt-3">
+          {couponCode ? (
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span>
+                Cupom <strong>{couponCode}</strong>
+                {coupon.status === "ok" && ` · ${formatCouponValue(coupon.quote.kind, coupon.quote.value)} de desconto nos produtos`}
+                {coupon.status === "loading" && " · conferindo…"}
+              </span>
+              <button type="button" onClick={removeCoupon} className="min-h-11 shrink-0 text-olive underline">
+                Remover
+              </button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <label htmlFor="coupon" className="sr-only">
+                Cupom de desconto
+              </label>
+              <input
+                id="coupon"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    applyCoupon();
+                  }
+                }}
+                placeholder="Cupom de desconto"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={20}
+                className="field-input"
+              />
+              <button type="button" onClick={applyCoupon} disabled={!couponInput.trim()} className="btn btn-secondary shrink-0">
+                Aplicar
+              </button>
+            </div>
+          )}
+          {coupon.status === "error" && (
+            <p role="alert" className="text-sm text-raspberry">
+              {coupon.message}
+            </p>
+          )}
+          <FieldError errors={errors} name="coupon_code" />
+          {coupon.status === "ok" && <input type="hidden" name="coupon_code" value={coupon.code} />}
+          {couponCode && <p className="text-xs text-cocoa-soft">O desconto vale só para os produtos, nunca para a entrega.</p>}
+        </div>
         <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">
           <span>Total</span>
           <span className="tabular-nums">{loading ? "…" : formatBRL(total)}</span>
@@ -609,7 +717,7 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
         <button
           type="submit"
           value={payOnline ? "online" : "whatsapp"}
-          disabled={pending || loading || problems || feeLoading}
+          disabled={pending || loading || problems || feeLoading || couponPending}
           className="btn w-full bg-olive text-linen hover:bg-olive-dark sm:w-auto"
         >
           {pending ? "Enviando…" : payOnline ? "Pagar agora" : "Fazer pedido"}
@@ -618,7 +726,7 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
           <button
             type="submit"
             value="whatsapp"
-            disabled={pending || loading || problems || feeLoading}
+            disabled={pending || loading || problems || feeLoading || couponPending}
             className="btn btn-secondary w-full sm:w-auto"
           >
             Prefiro combinar no WhatsApp

@@ -63,6 +63,20 @@ export default async function OrderSlipPage({ params }: Props) {
         <span>Subtotal</span>
         <span className="tabular-nums">{formatBRL(order.subtotal_cents)}</span>
       </p>
+      {order.discount_cents > 0 && (
+        <>
+          <p className="flex justify-between">
+            <span>Cupom {order.coupon_code}</span>
+            <span className="tabular-nums">-{formatBRL(order.discount_cents)}</span>
+          </p>
+          {(order.fulfillment === "retirada" || order.delivery_fee_cents === null) && (
+            <p className="flex justify-between text-base font-bold">
+              <span>{order.fulfillment === "retirada" ? "Total" : "Total sem a entrega"}</span>
+              <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
+            </p>
+          )}
+        </>
+      )}
       {order.fulfillment === "entrega" && order.delivery_fee_cents !== null && (
         <>
           <p className="flex justify-between">

@@ -6,6 +6,7 @@ import { deliveryAddressSchema } from "@/lib/delivery/address";
 import { getOwnDelivery, ownDeliveryFee } from "@/lib/delivery/own";
 import { getDeliveryQuote } from "@/lib/delivery/quote";
 import { lookupCep as viaCep, type CepResult } from "@/lib/cep";
+import { COUPON_CODE, couponProblemText, normalizeCouponCode, type CouponKind } from "@/lib/coupons";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { FieldErrors } from "@/lib/validators/common";
 import { toFieldErrors } from "@/lib/validators/common";
@@ -100,6 +101,55 @@ export async function lookupCep(cep: string): Promise<CepResult> {
   return viaCep(typeof cep === "string" ? cep.slice(0, 12) : "");
 }
 
+// Stage 21 (AD-037): what a coupon gives the checkout, part by part. The
+// database prices the lines; the browser only says which code and parts.
+export type CouponPart = { storeId: string; items: unknown; fulfillment: "retirada" | "entrega" };
+export type CouponQuote =
+  | { ok: true; code: string; kind: CouponKind; value: number; discounts: { ready?: number; made?: number } }
+  | { ok: false; message: string };
+
+const COUPON_FAILED = "Não foi possível conferir o cupom agora. Tente de novo.";
+
+export async function quoteCoupon(code: string, parts: { ready?: CouponPart; made?: CouponPart }): Promise<CouponQuote> {
+  const normalized = normalizeCouponCode(typeof code === "string" ? code.slice(0, 40) : "");
+  if (!COUPON_CODE.test(normalized)) return { ok: false, message: couponProblemText("invalido") };
+
+  const names = (["ready", "made"] as const).filter((name) => parts?.[name]);
+  if (names.length === 0) return { ok: false, message: COUPON_FAILED };
+  const payload = [];
+  for (const name of names) {
+    const part = parts[name]!;
+    const items = orderItemsSchema.safeParse(part.items);
+    if (!z.uuid().safeParse(part.storeId).success || !items.success || !["retirada", "entrega"].includes(part.fulfillment)) {
+      return { ok: false, message: COUPON_FAILED };
+    }
+    payload.push({ store_id: part.storeId, items: items.data, fulfillment: part.fulfillment });
+  }
+
+  const supabase = await createPublicClient();
+  const { data, error } = await supabase.rpc("quote_coupon", { p_code: normalized, p_parts: payload });
+  if (error) {
+    console.error(`quote_coupon: ${error.code} ${error.message}`);
+    return { ok: false, message: COUPON_FAILED };
+  }
+  const result = data as {
+    problem: string | null;
+    min_subtotal_cents?: number;
+    code?: string;
+    kind?: CouponKind;
+    value?: number;
+    parts?: number[];
+  };
+  if (result.problem || !result.parts || !result.code || !result.kind || result.value === undefined) {
+    return { ok: false, message: couponProblemText(result.problem, result.min_subtotal_cents) };
+  }
+  const discounts: { ready?: number; made?: number } = {};
+  names.forEach((name, index) => {
+    discounts[name] = result.parts![index] ?? 0;
+  });
+  return { ok: true, code: result.code, kind: result.kind, value: result.value, discounts };
+}
+
 export type CheckoutPart = { storeId: string; items: unknown };
 export type CheckoutParts = { ready?: CheckoutPart; made?: CheckoutPart };
 export type PlacedOrder = { code: string; token: string; made: boolean };
@@ -114,6 +164,8 @@ export type PlaceCheckoutResult =
       unavailable?: string[];
       // A fee changed since the checkout showed it: show the new one.
       fees?: { ready?: DeliveryFee; made?: DeliveryFee };
+      // Stage 21: the coupon no longer applies; the checkout drops it.
+      coupon?: string;
     };
 
 function sameFee(seen: string | undefined, fee: DeliveryFee): boolean {
@@ -202,7 +254,7 @@ export async function placeCheckout(parts: CheckoutParts, form: Record<string, s
 
   const supabase = await createPublicClient();
   const { data, error } = await supabase.rpc("create_checkout", {
-    p_customer: input.customer,
+    p_customer: input.couponCode ? { ...input.customer, coupon_code: input.couponCode } : input.customer,
     p_parts: names.map((name) => ({
       store_id: valid[name].storeId,
       items: valid[name].items,
@@ -219,6 +271,11 @@ export async function placeCheckout(parts: CheckoutParts, form: Record<string, s
   if (!error) {
     const result = data as { orders: { code: string; token: string }[] };
     return { ok: true, orders: result.orders.map((order, index) => ({ ...order, made: names[index] === "made" })) };
+  }
+
+  // Stage 21: the coupon failed after the parts were checked ("coupon" hint).
+  if (error.code === "CK020") {
+    return { ok: false, message: couponProblemText(error.details), coupon: couponProblemText(error.details) };
   }
 
   // create_checkout says the part in the hint ("part:1").

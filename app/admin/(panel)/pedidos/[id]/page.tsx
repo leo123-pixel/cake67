@@ -267,6 +267,18 @@ export default async function OrderDetailPage({ params }: Props) {
           <span>Subtotal</span>
           <span className="tabular-nums">{formatBRL(order.subtotal_cents)}</span>
         </p>
+        {order.discount_cents > 0 && (
+          <p className="flex justify-between text-sm text-olive">
+            <span>Cupom {order.coupon_code}</span>
+            <span className="tabular-nums">-{formatBRL(order.discount_cents)}</span>
+          </p>
+        )}
+        {order.discount_cents > 0 && order.fulfillment === "retirada" && (
+          <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">
+            <span>Total</span>
+            <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
+          </p>
+        )}
         {order.fulfillment === "entrega" && (
           <>
             <p className="flex justify-between text-sm">

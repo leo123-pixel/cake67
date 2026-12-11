@@ -334,7 +334,7 @@ export async function getOrderPublic(code: string, token: string): Promise<Publi
     payment: data.payment ?? NO_PAYMENT,
     linked: data.linked ?? [],
     delivery_fee_cents: fee?.delivery_fee_cents ?? null,
-    total_cents: fee?.total_cents ?? data.subtotal_cents,
+    total_cents: fee?.total_cents ?? data.subtotal_cents - (data.discount_cents ?? 0),
     own_delivery: fee?.own_delivery ?? false,
     delivery_km: km !== null && Number.isFinite(km) ? km : null,
   };

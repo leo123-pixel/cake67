@@ -3,8 +3,8 @@
 // reserves nor returns any, keeps the product's lead time and does not mix
 // with ready-now items or with cakes. Uses throwaway products only.
 import { existsSync } from "node:fs";
-import { randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { randomBytes, randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/database.types";
 
@@ -21,6 +21,8 @@ const anon = configured ? createClient<Database>(url!, anonKey!, options) : null
 const run = randomUUID().slice(0, 8);
 
 const ids = { store: "", category: "", preorder: "", plain: "" };
+let admin: SupabaseClient<Database>;
+let adminId = "";
 const codes: string[] = [];
 
 function phone(n: number) {
@@ -81,11 +83,25 @@ beforeAll(async () => {
     .insert([
       { slug: `qa-encomenda-${run}`, name: `QA chocotone encomenda ${run}`, category_id: ids.category, type: "vitrine", seasonal: true, preorder: true, lead_time_hours: 24, price_cents: 9990 },
       { slug: `qa-sem-encomenda-${run}`, name: `QA chocotone pronto ${run}`, category_id: ids.category, type: "vitrine", seasonal: true, preorder: false, price_cents: 8990 },
-    ])
+    // Columns missing from a row take the table default, not null.
+    ], { defaultToNull: false })
     .select("id, slug");
   if (error) throw error;
   ids.preorder = products.find((p) => p.slug.startsWith("qa-encomenda"))!.id;
   ids.plain = products.find((p) => p.slug.startsWith("qa-sem-encomenda"))!.id;
+
+  // The ready-now product needs stock, or the mix test stops at "out of stock"
+  // before the mixing rule. Stock only changes through set_stock (as admin).
+  const email = `qa-natal-preorder-${run}@cake67.test`;
+  const password = randomBytes(24).toString("base64url");
+  const { data: user, error: userError } = await service!.auth.admin.createUser({ email, password, email_confirm: true });
+  if (userError) throw userError;
+  adminId = user.user.id;
+  await service!.from("staff").insert({ user_id: adminId, name: "QA encomenda natal", role: "admin" });
+  admin = createClient<Database>(url!, anonKey!, options);
+  await admin.auth.signInWithPassword({ email, password });
+  const { error: stockError } = await admin.rpc("set_stock", { p_product_id: ids.plain, p_store_id: ids.store, p_quantity: 5 });
+  if (stockError) throw stockError;
 });
 
 afterAll(async () => {
@@ -96,6 +112,7 @@ afterAll(async () => {
     await service!.from("orders").delete().in("code", codes);
   }
   await service!.from("products").delete().in("id", [ids.preorder, ids.plain].filter(Boolean));
+  if (adminId) await service!.auth.admin.deleteUser(adminId);
 });
 
 describe.skipIf(!configured)("Natal preorders (stage 20)", () => {
@@ -131,9 +148,9 @@ describe.skipIf(!configured)("Natal preorders (stage 20)", () => {
   it("does not mix with ready-now items in one order", async () => {
     const result = await checkout(4, [
       { product_id: ids.preorder, qty: 1, preorder: true },
-      { product_id: ids.preorder, qty: 1 },
+      { product_id: ids.plain, qty: 1 },
     ]);
-    expect(result.error?.code).toBe("CK017");
+    expect(result.error).toMatchObject({ code: "CK017", details: "separar" });
   });
 
   it("refuses a product that does not take preorders", async () => {

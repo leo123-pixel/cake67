@@ -62,6 +62,9 @@ export const ORDER_CSV_HEADER = [
   // Stage 15 (P2), at the end so existing columns keep their place.
   "Entrega Juma (valor final)",
   "Diferença",
+  // Stage 21 (AD-037).
+  "Cupom",
+  "Desconto",
 ];
 
 // Every status; the tax id goes out for invoicing (AD-011, admin only).
@@ -71,7 +74,7 @@ export async function exportOrders(supabase: Client, period: Period, storeId?: s
     let query = supabase
       .from("orders")
       .select(
-        "code, created_at, status, customer_name, customer_whatsapp, customer_tax_id, fulfillment, scheduled_for, delivery_address, subtotal_cents, delivery_fee_cents, total_cents, cancel_reason, store:stores(name), order_events(to_status, actor_name), courier_calls(attempt, state, final_cents)",
+        "code, created_at, status, customer_name, customer_whatsapp, customer_tax_id, fulfillment, scheduled_for, delivery_address, subtotal_cents, delivery_fee_cents, total_cents, cancel_reason, coupon_code, discount_cents, store:stores(name), order_events(to_status, actor_name), courier_calls(attempt, state, final_cents)",
       )
       .gte("created_at", from)
       .lt("created_at", to)
@@ -105,6 +108,8 @@ export async function exportOrders(supabase: Client, period: Period, storeId?: s
       order.order_events.at(-1)?.actor_name,
       cost ? csvCents(cost.jumaCents) : "",
       cost?.differenceCents == null ? "" : csvCents(cost.differenceCents),
+      order.coupon_code,
+      order.discount_cents ? csvCents(order.discount_cents) : "",
     ];
   });
 }

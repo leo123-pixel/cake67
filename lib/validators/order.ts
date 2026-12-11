@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { deliveryAddressSchema } from "@/lib/delivery/address";
+import { COUPON_CODE, normalizeCouponCode } from "@/lib/coupons";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { isValidTaxId, normalizeTaxId } from "@/lib/tax-id";
 
@@ -46,6 +47,20 @@ const taxIdField = z
 const fulfillmentField = z.enum(["retirada", "entrega"], { error: "Escolha retirada ou entrega" });
 const scheduleField = z.iso.datetime({ offset: true }).optional().or(z.literal("").transform(() => undefined));
 const privacyField = z.literal("on", { error: "É preciso aceitar o aviso de privacidade" });
+// Stage 21 (AD-037): the coupon the checkout applied, checked again by the
+// database when the orders are placed.
+const couponField = z
+  .string()
+  .optional()
+  .transform((text, ctx) => {
+    const code = normalizeCouponCode(text ?? "");
+    if (!code) return undefined;
+    if (!COUPON_CODE.test(code)) {
+      ctx.addIssue({ code: "custom", message: "Cupom inválido" });
+      return z.NEVER;
+    }
+    return code;
+  });
 const addressFields = {
   delivery_street: z.string().optional(),
   delivery_number: z.string().optional(),
@@ -104,6 +119,7 @@ export const splitCheckoutSchema = z
     ready_fulfillment: fulfillmentField.optional(),
     made_fulfillment: fulfillmentField.optional(),
     made_scheduled_for: scheduleField,
+    coupon_code: couponField,
     ...addressFields,
   })
   .transform((data, ctx) => {
@@ -122,6 +138,7 @@ export const splitCheckoutSchema = z
       readyFulfillment: data.ready_fulfillment,
       madeFulfillment: data.made_fulfillment,
       madeScheduledFor: data.made_scheduled_for,
+      couponCode: data.coupon_code,
     };
   });
 

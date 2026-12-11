@@ -12,6 +12,7 @@ const ADMIN_ITEMS: NavItem[] = [
   { href: "/admin/adicionais", label: "Adicionais" },
   { href: "/admin/lojas", label: "Lojas" },
   { href: "/admin/destaques", label: "Destaques" },
+  { href: "/admin/cupons", label: "Cupons" },
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/configuracoes", label: "Configurações" },
 ];

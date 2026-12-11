@@ -31,6 +31,9 @@ export type ReportTotals = {
   cancelled: { count: number; cents: number };
   expired: { count: number; cents: number };
   pending: { count: number; cents: number };
+  // Stage 21 (AD-037): coupon discounts of the counted orders (revenue is net
+  // of them). Missing before the stage 21 migration.
+  discount?: { count: number; cents: number };
 };
 
 export type ReportDay = { day: string; orders: number; revenue_cents: number };

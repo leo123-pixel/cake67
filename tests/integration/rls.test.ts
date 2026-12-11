@@ -38,6 +38,7 @@ const PRIVATE_TABLES = [
   "delivery_quotes",
   "payment_events",
   "courier_calls",
+  "coupons",
 ] as const satisfies TableName[];
 
 const id = randomUUID();
@@ -75,6 +76,7 @@ const INSERTS: { [T in TableName]: Database["public"]["Tables"][T]["Insert"] } =
   delivery_quotes: { store_id: id, address_key: "x", street: "x", number: "1", district: "x", status: "ok", fee_cents: 1 },
   payment_events: { source: "webhook", kind: "received", payload: {} },
   courier_calls: { order_id: id, store_id: id, attempt: 1, external_id: `t-${id}`.slice(0, 36), requested_by_name: "x" },
+  coupons: { code: "QA" + id.replace(/\W/g, "").slice(0, 10).toUpperCase(), kind: "percentual", value: 10, channels: ["vitrine"] },
 };
 
 describe.skipIf(!configured)("anon access (RLS)", () => {

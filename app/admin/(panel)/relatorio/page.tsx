@@ -29,7 +29,11 @@ function Totals({ totals }: { totals: Report["totals"] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <Card label="Pedidos" value={String(totals.orders)} note="Confirmados, em produção, prontos e entregues" />
-      <Card label="Faturamento" value={formatBRL(totals.revenue_cents)} />
+      <Card
+        label="Faturamento"
+        value={formatBRL(totals.revenue_cents)}
+        note={totals.discount?.count ? `Já sem ${formatBRL(totals.discount.cents)} de cupons (${totals.discount.count} pedidos)` : undefined}
+      />
       <Card label="Ticket médio" value={totals.avg_ticket_cents === null ? "—" : formatBRL(totals.avg_ticket_cents)} />
       <Card label="Cancelados" value={aside(totals.cancelled)} />
       <Card label="Expirados" value={aside(totals.expired)} />

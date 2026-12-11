@@ -31,6 +31,9 @@ export type OrderSummary = {
   // Stage 11: null = to be agreed on WhatsApp (and always null on pickup).
   delivery_fee_cents: number | null;
   total_cents: number;
+  // Stage 21 (AD-037): coupon discount over the products (0 without coupon).
+  discount_cents?: number;
+  coupon_code?: string | null;
   // whatsapp is the sector that handles the order (spec 08, D1); support is the SAC.
   store: { name: string; address: string; whatsapp: string; support_whatsapp: string };
   items: OrderItemSummary[];
@@ -64,11 +67,25 @@ export function describeFulfillment(order: OrderSummary, reservationMinutes: num
   return `Retirada em até ${Number.isInteger(hours) ? `${hours} h` : `${reservationMinutes} min`}`;
 }
 
-// Fee and total, after the subtotal (stage 11). Empty on pickup.
-export function describeDeliveryFee(order: Pick<OrderSummary, "fulfillment" | "delivery_fee_cents" | "total_cents">): string {
-  if (order.fulfillment !== "entrega") return "";
-  if (order.delivery_fee_cents === null) return "Entrega: taxa a combinar";
+// Fee and total, after the subtotal (stage 11). Empty on pickup without a
+// coupon; with a coupon (stage 21) the total always shows.
+export function describeDeliveryFee(
+  order: Pick<OrderSummary, "fulfillment" | "delivery_fee_cents" | "total_cents" | "discount_cents">,
+): string {
+  const discounted = (order.discount_cents ?? 0) > 0;
+  if (order.fulfillment !== "entrega") return discounted ? `Total: ${formatBRL(order.total_cents)}` : "";
+  if (order.delivery_fee_cents === null) {
+    return discounted ? `Entrega: taxa a combinar\nTotal sem a entrega: ${formatBRL(order.total_cents)}` : "Entrega: taxa a combinar";
+  }
   return `Entrega: ${formatBRL(order.delivery_fee_cents)}\nTotal: ${formatBRL(order.total_cents)}`;
+}
+
+// Subtotal of the products, and the coupon below it (stage 21).
+export function describeSubtotal(order: Pick<OrderSummary, "subtotal_cents" | "discount_cents" | "coupon_code">): string {
+  const subtotal = formatBRL(order.subtotal_cents);
+  if (!order.discount_cents) return subtotal;
+  const label = order.coupon_code ? `Cupom ${order.coupon_code}` : "Cupom";
+  return `${subtotal}\n${label}: -${formatBRL(order.discount_cents)}`;
 }
 
 function describeNotes(order: OrderSummary): string {
@@ -86,7 +103,7 @@ export function renderOrderMessage(template: string, order: OrderSummary, reserv
     loja: order.store.address,
     entrega: describeFulfillment(order, reservationMinutes),
     itens: order.items.map((item) => `${describeItem(item)} – ${formatBRL(item.total_cents)}`).join("\n"),
-    subtotal: formatBRL(order.subtotal_cents),
+    subtotal: describeSubtotal(order),
     taxa_entrega: describeDeliveryFee(order),
     nome: order.customer_name,
     whatsapp: formatWhatsapp(order.customer_whatsapp),
@@ -120,8 +137,8 @@ export const ORDER_TEMPLATE = {
     loja: "Endereço da loja",
     entrega: "Retirada ou entrega, com data e hora",
     itens: "Um item por linha, com opções e valor",
-    subtotal: "Subtotal do pedido",
-    taxa_entrega: "Taxa de entrega e total (só em pedido com entrega)",
+    subtotal: "Subtotal do pedido (e o cupom, se houver)",
+    taxa_entrega: "Taxa de entrega e total (em pedido com entrega ou com cupom)",
     nome: "Nome do cliente",
     whatsapp: "WhatsApp do cliente",
     observacoes: "Frase do bolo e observações",

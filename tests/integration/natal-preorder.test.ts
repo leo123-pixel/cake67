@@ -81,7 +81,8 @@ beforeAll(async () => {
     .insert([
       { slug: `qa-encomenda-${run}`, name: `QA chocotone encomenda ${run}`, category_id: ids.category, type: "vitrine", seasonal: true, preorder: true, lead_time_hours: 24, price_cents: 9990 },
       { slug: `qa-sem-encomenda-${run}`, name: `QA chocotone pronto ${run}`, category_id: ids.category, type: "vitrine", seasonal: true, preorder: false, price_cents: 8990 },
-    ])
+    // Columns missing from a row take the table default, not null.
+    ], { defaultToNull: false })
     .select("id, slug");
   if (error) throw error;
   ids.preorder = products.find((p) => p.slug.startsWith("qa-encomenda"))!.id;

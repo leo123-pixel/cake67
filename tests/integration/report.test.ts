@@ -130,6 +130,7 @@ describe.skipIf(!configured)("report", () => {
       revenue_cents: revenue,
       online_cents: 0,
       avg_ticket_cents: Math.round(revenue / 2),
+      discount: { count: 0, cents: 0 },
       cancelled: { count: 1, cents: cancelled.subtotal },
       expired: { count: 1, cents: expired.subtotal },
       pending: { count: 0, cents: 0 },

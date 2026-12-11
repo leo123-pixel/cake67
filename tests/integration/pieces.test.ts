@@ -106,8 +106,17 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!configured) return;
-  if (codes.length) await service!.from("orders").delete().in("code", codes);
-  if (ids.product) await service!.from("products").delete().eq("id", ids.product);
+  // Product first: deleting it takes its pieces along. Deleting the orders
+  // first sets a reserved or sold piece's order_id to null, which its check
+  // constraint refuses (400), so the orders stayed in the database every run.
+  if (ids.product) {
+    const { error } = await service!.from("products").delete().eq("id", ids.product);
+    if (error) throw error;
+  }
+  if (codes.length) {
+    const { error } = await service!.from("orders").delete().in("code", codes);
+    if (error) throw error;
+  }
   for (const id of users) await service!.auth.admin.deleteUser(id);
 });
 

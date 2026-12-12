@@ -268,6 +268,8 @@ export type LinkedOrder = {
   fulfillment: "retirada" | "entrega";
   scheduled_for: string | null;
   total_cents: number;
+  // Stage 22 (AD-038): discount of a Pix-only coupon, still waiting for Pix.
+  pix_discount_cents?: number;
   store_name: string;
   payment_status: PublicPayment["status"];
   handle: string | null;

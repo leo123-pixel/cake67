@@ -60,13 +60,16 @@ export async function sendConfirmedPurchase(
   source: "webhook" | "return",
 ): Promise<void> {
   const sentKind = config.testCode ? "meta_purchase_test_sent" : SENT;
-  const [orderResult, contextResult, sentResult] = await Promise.all([
+  const [orderResult, contextResult, sentResult, amountsResult] = await Promise.all([
     supabase.from("orders").select("paid_at, payment_status")
       .eq("id", orderId).eq("transaction_nsu", transactionNsu).maybeSingle(),
     supabase.from("payment_events").select("created_at, payload")
       .eq("order_id", orderId).eq("kind", CONTEXT).order("id", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("payment_events").select("id")
       .eq("order_id", orderId).eq("transaction_nsu", transactionNsu).eq("kind", sentKind).limit(1).maybeSingle(),
+    // Stage 22 (AD-038): Pix with a Pix-only coupon lowers the amount of each
+    // part paid in the link, so the value comes from them after settling.
+    supabase.from("orders").select("amount_cents").or(`id.eq.${orderId},payment_lead_id.eq.${orderId}`),
   ]);
   if (orderResult.error || contextResult.error || sentResult.error) {
     console.warn("Meta purchase: could not load payment or attribution");
@@ -82,7 +85,9 @@ export async function sendConfirmedPurchase(
 
   const parsed = contextSchema.safeParse(context.payload);
   if (!parsed.success) return;
-  const { attribution, amountCents } = parsed.data;
+  const { attribution } = parsed.data;
+  const settled = (amountsResult.data ?? []).reduce((sum, row) => sum + (row.amount_cents ?? 0), 0);
+  const amountCents = !amountsResult.error && settled > 0 ? Math.min(settled, parsed.data.amountCents) : parsed.data.amountCents;
   // Webhook and return may arrive together. Meta receives the same ID for both
   // attempts, including a retry after an ambiguous network failure.
   const eventId = createHash("sha256").update(`cake67:purchase:${orderId}:${transactionNsu}`).digest("hex");

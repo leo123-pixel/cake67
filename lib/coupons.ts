@@ -46,6 +46,13 @@ export function formatCouponValue(kind: CouponKind, value: number): string {
   return kind === "percentual" ? `${value}%` : formatBRL(value);
 }
 
+// Stage 22 (AD-038): a Pix-only coupon does not lower the total; the discount
+// is given when the customer pays with Pix (InfinitePay takes it on the link).
+// "R$ 44,00" becomes "R$ 39,60 no Pix".
+export function pixPrice(totalCents: number, pixDiscountCents: number): number {
+  return Math.max(totalCents - pixDiscountCents, 0);
+}
+
 // Panel list (stage 21).
 export type CouponStatus = "vigente" | "agendado" | "encerrado" | "esgotado" | "inativo";
 

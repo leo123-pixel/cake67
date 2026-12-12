@@ -119,6 +119,22 @@ export function CouponForm({ coupon }: Props) {
       </div>
 
       <div className="space-y-1">
+        <div>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="pix_only"
+              aria-describedby="pix_only-hint"
+              defaultChecked={echoed ? echoed.pix_only === "on" : (coupon?.pix_only ?? false)}
+              className="size-5 accent-olive"
+            />
+            Desconto só no Pix
+          </label>
+          <p id="pix_only-hint" className="pl-8 text-xs text-cocoa-soft">
+            No site, o cliente vê o preço cheio e o preço no Pix, e escolhe na hora de pagar. Quem paga no cartão fica sem
+            desconto e o cupom volta a ficar livre. Pedido combinado no WhatsApp mostra o preço no Pix para a loja cobrar.
+          </p>
+        </div>
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input
             type="checkbox"

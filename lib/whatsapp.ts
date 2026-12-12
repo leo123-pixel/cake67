@@ -1,4 +1,5 @@
 // Order message for the store's WhatsApp (SPEC §5), from the template in settings.
+import { pixPrice } from "@/lib/coupons";
 import { formatPickup } from "@/lib/datetime";
 import { formatBRL } from "@/lib/money";
 import { formatWhatsapp } from "@/lib/phone";
@@ -34,6 +35,9 @@ export type OrderSummary = {
   // Stage 21 (AD-037): coupon discount over the products (0 without coupon).
   discount_cents?: number;
   coupon_code?: string | null;
+  // Stage 22 (AD-038): discount of a Pix-only coupon, still waiting for Pix
+  // (0 once paid on the site, or without such a coupon).
+  pix_discount_cents?: number;
   // whatsapp is the sector that handles the order (spec 08, D1); support is the SAC.
   store: { name: string; address: string; whatsapp: string; support_whatsapp: string };
   items: OrderItemSummary[];
@@ -68,23 +72,32 @@ export function describeFulfillment(order: OrderSummary, reservationMinutes: num
 }
 
 // Fee and total, after the subtotal (stage 11). Empty on pickup without a
-// coupon; with a coupon (stage 21) the total always shows.
+// coupon; with a coupon (stage 21) the total always shows. Stage 22: with a
+// Pix-only coupon, the Pix price follows the total.
 export function describeDeliveryFee(
-  order: Pick<OrderSummary, "fulfillment" | "delivery_fee_cents" | "total_cents" | "discount_cents">,
+  order: Pick<OrderSummary, "fulfillment" | "delivery_fee_cents" | "total_cents" | "discount_cents" | "pix_discount_cents">,
 ): string {
-  const discounted = (order.discount_cents ?? 0) > 0;
-  if (order.fulfillment !== "entrega") return discounted ? `Total: ${formatBRL(order.total_cents)}` : "";
+  const pix = order.pix_discount_cents ?? 0;
+  const discounted = (order.discount_cents ?? 0) > 0 || pix > 0;
+  const pixLine = pix > 0 ? `\nNo Pix: ${formatBRL(pixPrice(order.total_cents, pix))}` : "";
+  if (order.fulfillment !== "entrega") return discounted ? `Total: ${formatBRL(order.total_cents)}${pixLine}` : "";
   if (order.delivery_fee_cents === null) {
-    return discounted ? `Entrega: taxa a combinar\nTotal sem a entrega: ${formatBRL(order.total_cents)}` : "Entrega: taxa a combinar";
+    return discounted
+      ? `Entrega: taxa a combinar\nTotal sem a entrega: ${formatBRL(order.total_cents)}${pixLine && `${pixLine} + entrega`}`
+      : "Entrega: taxa a combinar";
   }
-  return `Entrega: ${formatBRL(order.delivery_fee_cents)}\nTotal: ${formatBRL(order.total_cents)}`;
+  return `Entrega: ${formatBRL(order.delivery_fee_cents)}\nTotal: ${formatBRL(order.total_cents)}${pixLine}`;
 }
 
-// Subtotal of the products, and the coupon below it (stage 21).
-export function describeSubtotal(order: Pick<OrderSummary, "subtotal_cents" | "discount_cents" | "coupon_code">): string {
+// Subtotal of the products, and the coupon below it (stage 21). Stage 22: a
+// Pix-only coupon says so.
+export function describeSubtotal(
+  order: Pick<OrderSummary, "subtotal_cents" | "discount_cents" | "coupon_code" | "pix_discount_cents">,
+): string {
   const subtotal = formatBRL(order.subtotal_cents);
-  if (!order.discount_cents) return subtotal;
   const label = order.coupon_code ? `Cupom ${order.coupon_code}` : "Cupom";
+  if (order.pix_discount_cents) return `${subtotal}\n${label} (só no Pix): -${formatBRL(order.pix_discount_cents)}`;
+  if (!order.discount_cents) return subtotal;
   return `${subtotal}\n${label}: -${formatBRL(order.discount_cents)}`;
 }
 
@@ -138,7 +151,7 @@ export const ORDER_TEMPLATE = {
     entrega: "Retirada ou entrega, com data e hora",
     itens: "Um item por linha, com opções e valor",
     subtotal: "Subtotal do pedido (e o cupom, se houver)",
-    taxa_entrega: "Taxa de entrega e total (em pedido com entrega ou com cupom)",
+    taxa_entrega: "Taxa de entrega e total (em pedido com entrega ou com cupom; com cupom só no Pix, também o preço no Pix)",
     nome: "Nome do cliente",
     whatsapp: "WhatsApp do cliente",
     observacoes: "Frase do bolo e observações",

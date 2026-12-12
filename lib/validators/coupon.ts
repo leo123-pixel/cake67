@@ -28,6 +28,7 @@ export const couponSchema = z
     once_per_customer: checkbox,
     min_subtotal: optionalText,
     active: checkbox,
+    pix_only: checkbox,
   })
   .transform((data, ctx) => {
     if (!COUPON_CODE.test(data.code)) {
@@ -79,6 +80,7 @@ export const couponSchema = z
       once_per_customer: data.once_per_customer,
       min_subtotal_cents: minSubtotal,
       active: data.active,
+      pix_only: data.pix_only,
     };
   });
 

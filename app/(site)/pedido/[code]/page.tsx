@@ -11,6 +11,7 @@ import {
   CUSTOMER_STAGES,
   type CustomerCourier,
 } from "@/lib/delivery/courier-status";
+import { pixPrice } from "@/lib/coupons";
 import { formatBRL } from "@/lib/money";
 import { describeMethod, describePaid } from "@/lib/payments/labels";
 import { onlinePaymentReady } from "@/lib/payments/server";
@@ -48,7 +49,9 @@ function LinkedPart({ order, paidTogether }: { order: LinkedOrder; paidTogether:
           : paid
             ? "Pagamento recebido."
             : payable
-              ? `Falta pagar ${formatBRL(order.total_cents)}${order.fulfillment === "entrega" ? " (com a entrega)" : ""}.`
+              ? `Falta pagar ${formatBRL(order.total_cents)}${order.fulfillment === "entrega" ? " (com a entrega)" : ""}${
+                  order.pix_discount_cents ? `, ou ${formatBRL(pixPrice(order.total_cents, order.pix_discount_cents))} no Pix` : ""
+                }.`
               : order.status === "novo"
                 ? "Finalize esta parte pelo WhatsApp na página dela."
                 : publicStatus(order.status, order.fulfillment).title}
@@ -143,11 +146,21 @@ export default async function OrderPage({ params, searchParams }: Props) {
       : paid || review
         ? "Seu pagamento chegou. A loja vai confirmar o pedido."
         : payable
-          ? "Falta um passo: pague pelo site com Pix ou cartão, ou finalize pelo WhatsApp."
+          ? order.pix_discount_cents
+            ? `Falta um passo: pague pelo site ou finalize pelo WhatsApp. No Pix, com o cupom, sai por ${formatBRL(pixPrice(order.total_cents, order.pix_discount_cents))}.`
+            : "Falta um passo: pague pelo site com Pix ou cartão, ou finalize pelo WhatsApp."
           : status.text;
   // A new order goes to the sector that handles it; afterwards, questions go to the SAC.
   const isNew = order.status === "novo";
   const discount = order.discount_cents ?? 0;
+  // Stage 22 (AD-038): discount of a Pix-only coupon, still waiting for Pix.
+  const pixDiscount = order.pix_discount_cents ?? 0;
+  const pixTotal = pixDiscount > 0 && (
+    <p className="flex justify-between text-lg font-medium text-olive">
+      <span>{order.fulfillment === "entrega" && order.delivery_fee_cents === null ? "No Pix, sem a entrega" : "No Pix"}</span>
+      <span className="tabular-nums">{formatBRL(pixPrice(order.total_cents, pixDiscount))}</span>
+    </p>
+  );
   const link = isNew
     ? whatsappLink(
         order.store.whatsapp,
@@ -250,15 +263,27 @@ export default async function OrderPage({ params, searchParams }: Props) {
               <span className="tabular-nums">-{formatBRL(discount)}</span>
             </p>
           )}
-          {discount > 0 && order.fulfillment === "retirada" && (
-            <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">
-              <span>Total</span>
-              <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
+          {pixDiscount > 0 && (
+            <p className="flex justify-between text-sm text-olive">
+              <span>Cupom {order.coupon_code}, só no Pix</span>
+              <span className="tabular-nums">-{formatBRL(pixDiscount)}</span>
             </p>
+          )}
+          {(discount > 0 || pixDiscount > 0) && order.fulfillment === "retirada" && (
+            <>
+              <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">
+                <span>Total</span>
+                <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
+              </p>
+              {pixTotal}
+            </>
           )}
           {order.fulfillment === "entrega" &&
             (order.delivery_fee_cents === null ? (
-              <p className="text-sm text-cocoa-soft">Taxa de entrega combinada no WhatsApp.</p>
+              <>
+                <p className="text-sm text-cocoa-soft">Taxa de entrega combinada no WhatsApp.</p>
+                {pixTotal}
+              </>
             ) : (
               <>
                 <p className="flex justify-between text-sm">
@@ -272,6 +297,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
                   <span>Total</span>
                   <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
                 </p>
+                {pixTotal}
               </>
             ))}
         </section>

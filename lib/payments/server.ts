@@ -126,6 +126,8 @@ type BeginRow = {
   handle: string;
   amount_cents: number;
   valid_until: string;
+  // Stage 22 (AD-038): options.discounts.pix of a Pix-only coupon, or null.
+  pix_discount_percent: number | null;
   checkout_url: string | null;
   customer_name: string;
   customer_whatsapp: string;
@@ -200,6 +202,7 @@ export async function startCheckout(
     webhookUrl: webhookUrl(),
     validUntil: new Date(begin.valid_until).toISOString(),
     customer: { name: begin.customer_name, whatsapp: begin.customer_whatsapp },
+    pixDiscountPercent: begin.pix_discount_percent === null ? null : Number(begin.pix_discount_percent),
   };
   const link = await createPaymentLink(account, request);
 

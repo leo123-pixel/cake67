@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { readMarketingConsent } from "@/lib/marketing-consent";
 import { lookupCep, placeCheckout, type PlacedOrder, type Quote } from "@/app/(site)/actions";
 import { madeToOrderStores, readyFulfillment, splitCart, toOrderItems, type CartLine } from "@/lib/cart/cart";
-import { formatCouponValue, normalizeCouponCode } from "@/lib/coupons";
+import { formatCouponValue, normalizeCouponCode, pixPrice } from "@/lib/coupons";
 import { formatWeekdayDate } from "@/lib/datetime";
 import { formatBRL } from "@/lib/money";
 import { buildSlots } from "@/lib/schedule";
@@ -93,11 +93,29 @@ type PartSummaryProps = {
   fee: DeliveryFeeState;
   // Stage 21 (AD-037): coupon discount of this part, over the products only.
   discountCents: number;
+  // Stage 22 (AD-038): discount of a Pix-only coupon, given only with Pix.
+  // The Pix price of the part shows only when there are two parts (with one,
+  // the summary already shows it under the total).
+  pixDiscountCents: number;
+  showPixPrice: boolean;
   couponCode: string | null;
 };
 
-function PartSummary({ title, lines, quote, store, delivery, fee, discountCents, couponCode }: PartSummaryProps) {
+function PartSummary({
+  title,
+  lines,
+  quote,
+  store,
+  delivery,
+  fee,
+  discountCents,
+  pixDiscountCents,
+  showPixPrice,
+  couponCode,
+}: PartSummaryProps) {
   const feeCents = delivery && fee.status === "ok" ? fee.feeCents : 0;
+  const partTotal = quote ? quote.subtotal_cents - discountCents + feeCents : null;
+  const toAgree = delivery && fee.status === "a_combinar" && <span className="font-normal"> + entrega</span>;
   return (
     <div className="space-y-2">
       <p className="font-medium text-olive">{title}</p>
@@ -120,6 +138,12 @@ function PartSummary({ title, lines, quote, store, delivery, fee, discountCents,
           <span className="tabular-nums">-{formatBRL(discountCents)}</span>
         </p>
       )}
+      {pixDiscountCents > 0 && (
+        <p className="flex justify-between text-sm text-olive">
+          <span>Cupom {couponCode}, só no Pix</span>
+          <span className="tabular-nums">-{formatBRL(pixDiscountCents)}</span>
+        </p>
+      )}
       {delivery && (
         <p className="flex justify-between text-sm">
           <span>Entrega</span>
@@ -131,10 +155,19 @@ function PartSummary({ title, lines, quote, store, delivery, fee, discountCents,
       <p className="flex justify-between text-sm font-medium">
         <span>{store.name}</span>
         <span className="tabular-nums">
-          {quote ? formatBRL(quote.subtotal_cents - discountCents + feeCents) : "…"}
-          {delivery && fee.status === "a_combinar" && <span className="font-normal"> + entrega</span>}
+          {partTotal !== null ? formatBRL(partTotal) : "…"}
+          {toAgree}
         </span>
       </p>
+      {showPixPrice && pixDiscountCents > 0 && partTotal !== null && (
+        <p className="flex justify-between text-sm font-medium text-olive">
+          <span>No Pix</span>
+          <span className="tabular-nums">
+            {formatBRL(pixPrice(partTotal, pixDiscountCents))}
+            {toAgree}
+          </span>
+        </p>
+      )}
     </div>
   );
 }
@@ -206,8 +239,15 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
     ...(made && madeStore ? { made: { storeId: madeStore.id, items: toOrderItems(made), fulfillment: madeFulfillment } } : {}),
   };
   const coupon = useCoupon(couponCode, couponParts);
-  const readyDiscount = coupon.status === "ok" ? (coupon.quote.discounts.ready ?? 0) : 0;
-  const madeDiscount = coupon.status === "ok" ? (coupon.quote.discounts.made ?? 0) : 0;
+  // Stage 22 (AD-038): a Pix-only coupon leaves the total whole and shows the
+  // Pix price next to it; InfinitePay takes the discount only on Pix.
+  const pixOnly = coupon.status === "ok" && coupon.quote.pixOnly;
+  const readyCoupon = coupon.status === "ok" ? (coupon.quote.discounts.ready ?? 0) : 0;
+  const madeCoupon = coupon.status === "ok" ? (coupon.quote.discounts.made ?? 0) : 0;
+  const readyDiscount = pixOnly ? 0 : readyCoupon;
+  const madeDiscount = pixOnly ? 0 : madeCoupon;
+  const readyPix = pixOnly ? readyCoupon : 0;
+  const madePix = pixOnly ? madeCoupon : 0;
 
   if (cart.lines.length === 0) {
     return (
@@ -248,17 +288,22 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
     ? (madeQuote.quote?.subtotal_cents ?? 0) - madeDiscount + (madeDelivery && madeFee.status === "ok" ? madeFee.feeCents : 0)
     : 0;
   // A part under R$ 1,00 (a coupon over all the products, pickup) cannot be
-  // paid online (the database refuses it); it goes to WhatsApp.
+  // paid online (the database refuses it); it goes to WhatsApp. Stage 22: the
+  // same for its Pix price.
   const readyOnline =
     ready !== null &&
     readyStore.onlinePayment &&
     (!readyDelivery || readyFee.status === "ok") &&
-    (!readyQuote.quote || readyTotal >= 100);
+    (!readyQuote.quote || pixPrice(readyTotal, readyPix) >= 100);
   const madeOnline =
-    made !== null && madeStore.onlinePayment && (!madeDelivery || madeFee.status === "ok") && (!madeQuote.quote || madeTotal >= 100);
+    made !== null &&
+    madeStore.onlinePayment &&
+    (!madeDelivery || madeFee.status === "ok") &&
+    (!madeQuote.quote || pixPrice(madeTotal, madePix) >= 100);
   const payOnline = readyOnline || madeOnline;
   const samePayment = ready !== null && made !== null && readyOnline && madeOnline && readyStore.id === madeStore.id;
   const total = readyTotal + madeTotal;
+  const pixDiscount = readyPix + madePix;
   const couponPending = coupon.status === "loading";
 
   function applyCoupon() {
@@ -367,6 +412,8 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
             delivery={readyDelivery}
             fee={readyFee}
             discountCents={readyDiscount}
+            pixDiscountCents={readyPix}
+            showPixPrice={made !== null}
             couponCode={couponCode}
           />
         )}
@@ -379,6 +426,8 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
             delivery={madeDelivery}
             fee={madeFee}
             discountCents={madeDiscount}
+            pixDiscountCents={madePix}
+            showPixPrice={ready !== null}
             couponCode={couponCode}
           />
         )}
@@ -387,7 +436,8 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
             <div className="flex items-center justify-between gap-3 text-sm">
               <span>
                 Cupom <strong>{couponCode}</strong>
-                {coupon.status === "ok" && ` · ${formatCouponValue(coupon.quote.kind, coupon.quote.value)} de desconto nos produtos`}
+                {coupon.status === "ok" &&
+                  ` · ${formatCouponValue(coupon.quote.kind, coupon.quote.value)} de desconto nos produtos${pixOnly ? ", só no Pix" : ""}`}
                 {coupon.status === "loading" && " · conferindo…"}
               </span>
               <button type="button" onClick={removeCoupon} className="min-h-11 shrink-0 text-olive underline">
@@ -428,15 +478,27 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
           )}
           <FieldError errors={errors} name="coupon_code" />
           {coupon.status === "ok" && <input type="hidden" name="coupon_code" value={coupon.code} />}
-          {couponCode && <p className="text-xs text-cocoa-soft">O desconto vale só para os produtos, nunca para a entrega.</p>}
+          {couponCode && (
+            <p className="text-xs text-cocoa-soft">
+              {pixOnly
+                ? "Desconto só no pagamento com Pix e só nos produtos, nunca na entrega. No cartão, vale o preço cheio."
+                : "O desconto vale só para os produtos, nunca para a entrega."}
+            </p>
+          )}
         </div>
         <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">
           <span>Total</span>
           <span className="tabular-nums">{loading ? "…" : formatBRL(total)}</span>
         </p>
+        {pixDiscount > 0 && (
+          <p className="flex justify-between text-lg font-medium text-olive">
+            <span>No Pix, com o cupom</span>
+            <span className="tabular-nums">{loading ? "…" : formatBRL(pixPrice(total, pixDiscount))}</span>
+          </p>
+        )}
         <p className="text-sm text-cocoa-soft">
           {!payOnline
-            ? "Pagamento combinado no WhatsApp."
+            ? `Pagamento combinado no WhatsApp.${pixDiscount > 0 ? " Pague no Pix para ter o desconto do cupom." : ""}`
             : ready && made && !(readyOnline && madeOnline)
               ? "Uma parte paga pelo site (Pix ou cartão); a outra é combinada no WhatsApp."
               : ready && made && !samePayment
@@ -735,8 +797,8 @@ export function CheckoutForm({ stores, ownDeliveryStoreId }: Props) {
       </div>
       {payOnline && (
         <p className="text-sm text-cocoa-soft">
-          Você vai para a página segura da InfinitePay (Pix ou cartão de crédito). Parcelamento no cartão tem juros da
-          operadora.
+          Você vai para a página segura da InfinitePay (Pix ou cartão de crédito).
+          {pixDiscount > 0 && " Escolha Pix para ter o desconto do cupom."} Parcelamento no cartão tem juros da operadora.
           {ready && made && !samePayment && readyOnline && madeOnline && " Depois do primeiro pagamento, a página do pedido mostra o segundo."}
         </p>
       )}

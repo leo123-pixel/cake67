@@ -11,6 +11,7 @@ import { formatDateTime, formatPickup } from "@/lib/datetime";
 import { courierSetup } from "@/lib/delivery/courier";
 import { courierCost, courierHistory, isActive, latestCall } from "@/lib/delivery/courier-status";
 import { siteUrl } from "@/lib/env";
+import { pixPrice } from "@/lib/coupons";
 import { formatBRL } from "@/lib/money";
 import { minutesLeft, STATUS_LABELS, STATUS_TONES } from "@/lib/order-status";
 import { describeMethod, describePaid, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES } from "@/lib/payments/labels";
@@ -273,7 +274,13 @@ export default async function OrderDetailPage({ params }: Props) {
             <span className="tabular-nums">-{formatBRL(order.discount_cents)}</span>
           </p>
         )}
-        {order.discount_cents > 0 && order.fulfillment === "retirada" && (
+        {order.pix_discount_cents > 0 && (
+          <p className="flex justify-between text-sm text-olive">
+            <span>Cupom {order.coupon_code}, só no Pix</span>
+            <span className="tabular-nums">-{formatBRL(order.pix_discount_cents)}</span>
+          </p>
+        )}
+        {(order.discount_cents > 0 || order.pix_discount_cents > 0) && order.fulfillment === "retirada" && (
           <p className="flex justify-between border-t border-cocoa/10 pt-2 text-lg font-medium">
             <span>Total</span>
             <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
@@ -293,6 +300,15 @@ export default async function OrderDetailPage({ params }: Props) {
               </span>
             </p>
           </>
+        )}
+        {/* Stage 22 (AD-038): not paid on the site yet, so the team charges by the method. */}
+        {order.pix_discount_cents > 0 && (
+          <p role="note" className="rounded-xl bg-olive/10 p-3 text-sm text-olive-dark">
+            Cupom {order.coupon_code} vale só no Pix: cobre{" "}
+            <strong className="tabular-nums">{formatBRL(pixPrice(order.total_cents, order.pix_discount_cents))}</strong> no Pix ou{" "}
+            <strong className="tabular-nums">{formatBRL(order.total_cents)}</strong> no cartão
+            {order.fulfillment === "entrega" && order.delivery_fee_cents === null && ", mais a entrega"}.
+          </p>
         )}
       </section>
 

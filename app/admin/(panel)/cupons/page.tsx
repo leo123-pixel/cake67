@@ -43,7 +43,9 @@ export default async function CouponsPage() {
               <Link href={`/admin/cupons/${coupon.id}`} className="block space-y-1 px-4 py-3 hover:bg-linen">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-olive tabular-nums">{coupon.code}</span>
-                  <span className="text-sm">{formatCouponValue(coupon.kind, coupon.value)} de desconto</span>
+                  <span className="text-sm">
+                    {formatCouponValue(coupon.kind, coupon.value)} de desconto{coupon.pix_only && " só no Pix"}
+                  </span>
                   <StatusBadge tone={STATUS[coupon.status].tone}>{STATUS[coupon.status].label}</StatusBadge>
                 </span>
                 <span className="block text-sm text-cocoa-soft">

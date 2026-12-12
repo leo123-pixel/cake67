@@ -6,6 +6,7 @@ import { getOrder } from "@/lib/admin/orders";
 import { describeMethod } from "@/lib/payments/labels";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime, formatPickup } from "@/lib/datetime";
+import { pixPrice } from "@/lib/coupons";
 import { formatBRL } from "@/lib/money";
 import { formatWhatsapp } from "@/lib/phone";
 import { describeItem } from "@/lib/whatsapp";
@@ -77,6 +78,27 @@ export default async function OrderSlipPage({ params }: Props) {
           )}
         </>
       )}
+      {/* Stage 22 (AD-038): Pix-only coupon not paid on the site yet. */}
+      {order.pix_discount_cents > 0 && (
+        <>
+          <p className="flex justify-between">
+            <span>Cupom {order.coupon_code} (só no Pix)</span>
+            <span className="tabular-nums">-{formatBRL(order.pix_discount_cents)}</span>
+          </p>
+          {(order.fulfillment === "retirada" || order.delivery_fee_cents === null) && (
+            <>
+              <p className="flex justify-between text-base font-bold">
+                <span>{order.fulfillment === "retirada" ? "Total" : "Total sem a entrega"}</span>
+                <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
+              </p>
+              <p className="flex justify-between text-base font-bold">
+                <span>{order.fulfillment === "retirada" ? "No Pix" : "No Pix, sem a entrega"}</span>
+                <span className="tabular-nums">{formatBRL(pixPrice(order.total_cents, order.pix_discount_cents))}</span>
+              </p>
+            </>
+          )}
+        </>
+      )}
       {order.fulfillment === "entrega" && order.delivery_fee_cents !== null && (
         <>
           <p className="flex justify-between">
@@ -91,6 +113,12 @@ export default async function OrderSlipPage({ params }: Props) {
             <span>Total</span>
             <span className="tabular-nums">{formatBRL(order.total_cents)}</span>
           </p>
+          {order.pix_discount_cents > 0 && (
+            <p className="flex justify-between text-base font-bold">
+              <span>No Pix</span>
+              <span className="tabular-nums">{formatBRL(pixPrice(order.total_cents, order.pix_discount_cents))}</span>
+            </p>
+          )}
         </>
       )}
       {order.payment_status === "pago" ? (

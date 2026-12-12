@@ -105,7 +105,15 @@ export async function lookupCep(cep: string): Promise<CepResult> {
 // database prices the lines; the browser only says which code and parts.
 export type CouponPart = { storeId: string; items: unknown; fulfillment: "retirada" | "entrega" };
 export type CouponQuote =
-  | { ok: true; code: string; kind: CouponKind; value: number; discounts: { ready?: number; made?: number } }
+  | {
+      ok: true;
+      code: string;
+      kind: CouponKind;
+      value: number;
+      discounts: { ready?: number; made?: number };
+      // Stage 22 (AD-038): the discount is given only when paid with Pix.
+      pixOnly: boolean;
+    }
   | { ok: false; message: string };
 
 const COUPON_FAILED = "Não foi possível conferir o cupom agora. Tente de novo.";
@@ -139,6 +147,7 @@ export async function quoteCoupon(code: string, parts: { ready?: CouponPart; mad
     kind?: CouponKind;
     value?: number;
     parts?: number[];
+    pix_only?: boolean;
   };
   if (result.problem || !result.parts || !result.code || !result.kind || result.value === undefined) {
     return { ok: false, message: couponProblemText(result.problem, result.min_subtotal_cents) };
@@ -147,7 +156,7 @@ export async function quoteCoupon(code: string, parts: { ready?: CouponPart; mad
   names.forEach((name, index) => {
     discounts[name] = result.parts![index] ?? 0;
   });
-  return { ok: true, code: result.code, kind: result.kind, value: result.value, discounts };
+  return { ok: true, code: result.code, kind: result.kind, value: result.value, discounts, pixOnly: result.pix_only === true };
 }
 
 export type CheckoutPart = { storeId: string; items: unknown };

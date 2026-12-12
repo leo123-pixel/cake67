@@ -103,6 +103,9 @@ export type LinkRequest = {
   webhookUrl: string;
   validUntil: string;
   customer: { name: string; whatsapp: string };
+  // Stage 22 (AD-038): percentage InfinitePay takes off only when the customer
+  // pays with Pix (Pix-only coupon). The card cannot be turned off on a link.
+  pixDiscountPercent?: number | null;
 };
 
 // Body of POST /links. Options need the API key (single_payment, valid_until,
@@ -111,6 +114,9 @@ export type LinkRequest = {
 // every installment to the customer, so the store receives the full amount.
 export function linkBody(account: InfinitePayAccount, request: LinkRequest) {
   const phone = toPhoneNumber(request.customer.whatsapp);
+  // Accepted: more than 0 and less than 100 (the database keeps it there).
+  const pix = request.pixDiscountPercent;
+  const pixDiscount = typeof pix === "number" && pix > 0 && pix < 100 ? Math.round(pix * 100) / 100 : null;
   return {
     handle: account.handle,
     order_nsu: request.orderNsu,
@@ -124,6 +130,7 @@ export function linkBody(account: InfinitePayAccount, request: LinkRequest) {
       payment_methods_enabled: ["credit_card", "pix"],
       assured_installments: 0,
       require_delivery_address: false,
+      ...(pixDiscount !== null ? { discounts: { pix: pixDiscount } } : {}),
     },
   };
 }

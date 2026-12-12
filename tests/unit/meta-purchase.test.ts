@@ -12,6 +12,7 @@ function mockDatabase({
   sent = false,
   consent = true,
   paidAt = new Date().toISOString(),
+  amounts = [{ amount_cents: 12345 }],
 } = {}) {
   const insert = vi.fn().mockResolvedValue({ error: null });
   const db = {
@@ -25,6 +26,8 @@ function mockDatabase({
         },
         limit: () => query,
         order: () => query,
+        // Stage 22: amounts of the parts paid in the link, after settling.
+        or: () => Promise.resolve({ error: null, data: amounts }),
         maybeSingle: () => Promise.resolve({
           error: null,
           data: table === "orders" ? { paid_at: paidAt, payment_status: status }
@@ -95,5 +98,15 @@ describe("Meta purchase", () => {
     expect(insert).toHaveBeenCalledWith({
       source: "webhook", order_id: "order", transaction_nsu: "nsu", kind: "meta_purchase_sent",
     });
+  });
+
+  it("sends what was charged when Pix took the Pix-only coupon (stage 22)", async () => {
+    const { db } = mockDatabase({ amounts: [{ amount_cents: 10000 }, { amount_cents: 1111 }] });
+    const fetch = vi.fn().mockResolvedValue(Response.json({ events_received: 1 }));
+    vi.stubGlobal("fetch", fetch);
+
+    await sendConfirmedPurchase(db, config, "order", "nsu", "webhook");
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).data[0].custom_data).toEqual({ currency: "BRL", value: 111.11 });
   });
 });

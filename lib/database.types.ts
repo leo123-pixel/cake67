@@ -395,6 +395,9 @@ export type Database = {
           coupon_id: string | null;
           coupon_code: string | null;
           discount_cents: number;
+          // Stage 22 (AD-038): discount of a Pix-only coupon, not yet given.
+          // Goes to discount_cents when Pix is paid on the site.
+          pix_discount_cents: number;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -445,6 +448,7 @@ export type Database = {
           coupon_id?: string | null;
           coupon_code?: string | null;
           discount_cents?: number;
+          pix_discount_cents?: number;
         } & Partial<Timestamps>;
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [
@@ -664,6 +668,8 @@ export type Database = {
           once_per_customer: boolean;
           min_subtotal_cents: number | null;
           active: boolean;
+          // Stage 22 (AD-038): the discount only when paid with Pix.
+          pix_only: boolean;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -677,6 +683,7 @@ export type Database = {
           once_per_customer?: boolean;
           min_subtotal_cents?: number | null;
           active?: boolean;
+          pix_only?: boolean;
         } & Partial<Timestamps>;
         Update: Partial<Database["public"]["Tables"]["coupons"]["Insert"]>;
         Relationships: [];

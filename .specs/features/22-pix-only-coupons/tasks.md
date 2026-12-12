@@ -5,5 +5,5 @@
 - [x] T3 Checkout, página do pedido, WhatsApp, painel do pedido e comanda
 - [x] T4 Link da InfinitePay (`discounts.pix`) e valor da compra para a Meta
 - [x] T5 Testes unitários (`tests/unit/pix-only-coupons.test.ts`, Meta) e de integração (`tests/integration/pix-only-coupons.test.ts`, não rodado: sessão sem acesso ao projeto)
-- [ ] T6 Migration aplicada no projeto antes do deploy e `npm run test:integration`
+- [ ] T6 Migration aplicada no projeto antes do deploy e `npm run test:integration` (migration aplicada em 2026-12-12, versão `20261212170405`; falta o teste de integração)
 - [ ] T7 PR, deploy e um pagamento real pequeno no Pix com cupom só no Pix
